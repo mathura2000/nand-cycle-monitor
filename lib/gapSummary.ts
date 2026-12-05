@@ -51,10 +51,6 @@ export interface GapSummary {
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
-const pts = (v: number) => `${Math.round(Math.abs(v))} points`;
-const pct = (v: number) => `${v >= 0 ? '+' : ''}${Math.round(v)}%`;
-// "grew 105%" / "fell 5%" / "was flat"
-const grew = (v: number) => Math.round(v) === 0 ? 'was flat' : v > 0 ? `grew ${Math.round(v)}%` : `fell ${Math.round(-v)}%`;
 
 // ── Meter rule (S25, owner-approved 2026-12-05) ─────────────────────────────
 // The meter measures fundamentals only: how far the Momentum gap has narrowed
@@ -165,10 +161,6 @@ export function buildGapFacts(
   };
 }
 
-const VENDOR_NAMES: Record<string, string> = { HXSCL: 'SK Hynix', MU: 'Micron', SNDK: 'SanDisk', SSNLF: 'Samsung' };
-const listWords = (xs: string[]) =>
-  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
-
 const ordinal = (n: number) => {
   const words = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
   return words[n] ?? `${n}th`;
@@ -187,7 +179,7 @@ function latestPrice(prices: Record<string, number | null>, latestActual: string
 }
 
 export function rulesGapSummary(f: GapFacts): GapSummary {
-  const { latest: L, prior: P, next: N } = f;
+  const { latest: L, prior: P } = f;
   const change = P ? L.gap - P.gap : 0;
   const widening = change > 2;
   const narrowing = change < -2;
@@ -213,74 +205,70 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
       : `Supply is closing in on demand: the gap is ${below}`;
   }
 
-  const bullets: string[] = [];
-
-  // ── 1. Latest hard data ─────────────────────────────────────────────────
-  const record = f.isRecordWide ? `, the widest since tracking began in ${f.firstQuarter}`
-    : f.isRecordNarrow ? `, the narrowest since tracking began in ${f.firstQuarter}` : '';
-  bullets.push(
-    `In ${L.quarter} (latest reported), hyperscaler spending ${grew(L.demand)} year on year and chipmakers' leading supply ${grew(L.supply)}: a gap of ${pts(L.gap)}${record}.`,
-  );
-
-  // ── 2. What changed vs prior quarter, and which side drove it ───────────
-  if (P) {
-    const dDem = L.demand - P.demand;
-    const dSup = L.supply - P.supply;
-    const demandDrove = Math.abs(dDem) >= Math.abs(dSup);
-    const driver = demandDrove
-      ? `demand ${dDem >= 0 ? 'sped up' : 'slowed'} (${pct(P.demand)} to ${pct(L.demand)})`
-      : `supply ${dSup >= 0 ? 'sped up' : 'slowed'} (${pct(P.supply)} to ${pct(L.supply)})`;
-    const otherDelta = demandDrove ? dSup : dDem;
-    const otherSide = demandDrove ? 'supply growth' : 'demand growth';
-    const other = Math.abs(otherDelta) < 2 ? `${otherSide} barely moved`
-      : `${otherSide} ${otherDelta > 0 ? 'picked up' : 'slowed'} by ${pts(otherDelta)}`;
-    if (Math.abs(change) <= 2) {
-      const both = Math.abs(dDem) < 2 && Math.abs(dSup) < 2 ? 'neither side moved much'
-        : dDem > 0 && dSup > 0 ? 'demand and supply both sped up by about the same amount'
-        : dDem < 0 && dSup < 0 ? 'demand and supply both slowed by about the same amount'
-        : 'small moves on each side cancelled out';
-      bullets.push(`The gap held about steady from ${P.quarter}, because ${both}.`);
-    } else {
-      const dir = change > 0 ? `widened by ${pts(change)}` : `narrowed by ${pts(change)}`;
-      bullets.push(`The gap ${dir} from ${P.quarter}. Mostly that's because ${driver}, while ${other}.`);
-    }
-  }
-
-  // ── 3. Price check (TrendForce): does pricing agree with the gap? ───────
-  const pr = f.price;
-  if (pr && pr.lag <= 2) {
-    const when = pr.lag > 0 ? `in ${pr.quarter} (latest available; some TrendForce figures are estimates)` : `in ${pr.quarter}`;
-    const run = pr.streak >= 2 ? `, the ${ordinal(pr.streak)} straight quarterly ${pr.qoq > 0 ? 'rise' : 'drop'}` : '';
-    const moved = `TrendForce has NAND contract prices ${pr.qoq > 0 ? 'up' : 'down'} ${Math.round(Math.abs(pr.qoq))}% ${when}${run}`;
-    let line: string;
-    if (Math.abs(pr.qoq) < 2) line = `TrendForce has contract prices roughly flat ${when}, so pricing neither confirms nor contradicts the gap.`;
-    else if (pr.qoq > 0) line = L.zone === 'act'
-      ? `Prices haven't turned yet: ${moved}. The narrowing isn't showing up in pricing so far.`
-      : `Prices back this up: ${moved}.`;
-    else line = L.zone === 'safe'
-      ? `Prices disagree: ${moved}, even though the gap is holding up. Worth watching.`
-      : `Prices agree: ${moved}.`;
-    bullets.push(line);
-  }
-
-  // ── 4. Next quarter projection + distance to "take action"────────────────────
-  if (N) {
-    const nChange = N.gap - L.gap;
-    const nDir = Math.abs(nChange) <= 2 ? 'stay about the same' : nChange > 0 ? `widen to about ${pts(N.gap)}` : `narrow to about ${pts(N.gap)}`;
-    const conf = confidenceWord(N.confidence);
-    const tail = N.zone === 'act'
-      ? `That would be ${Math.round(N.narrowing)}% below its 1-year high, in the take-action zone.`
-      : N.narrowing === 0 ? 'That would be a new 1-year high.'
-      : `That would be ${Math.round(N.narrowing)}% below its 1-year high (${N.peakQuarter}); take action starts at ${ACT_MIN_NARROWING}%.`;
-    const carried = N.carriedCapex.map(t => VENDOR_NAMES[t] ?? t);
-    const carriedNote = carried.length === 0 ? ''
-      : ` Supply repeats the last reported capex for ${listWords(carried)}, which ${carried.length === 1 ? 'has' : 'have'} no guidance for this quarter yet.`;
-    bullets.push(
-      `${N.quarter} forecast (${conf}): the gap would ${nDir} (demand ${pct(N.demand)}, supply ${pct(N.supply)}). ${tail}${carriedNote}`,
-    );
-  } else {
-    if (L.zone !== 'act') bullets.push(`There's no forecast for next quarter yet. The meter reads take action if the gap falls below about ${pts(f.actThresholdGap)}, ${ACT_MIN_NARROWING}% under its 1-year high of ${pts(L.peakGap)}.`);
-  }
+  // Style (owner-approved 2026-12-05): one pithy line per bullet, takeaway
+  // first, at most one number, ~8–12 words, no caveats or source notes.
+  // To add a bullet, add a rule to SUMMARY_RULES; order there is display order.
+  const bullets = SUMMARY_RULES.map(rule => rule(f)).filter((b): b is string => !!b);
 
   return { stateLabel: ZONE_LABEL[L.zone], headline, bullets, zone: L.zone };
 }
+
+export type SummaryRule = (f: GapFacts) => string | null;
+
+// ── 1. Latest hard data: the gap, one number ─────────────────────────────
+const latestRule: SummaryRule = ({ latest: L, isRecordWide, isRecordNarrow }) => {
+  const g = Math.round(Math.abs(L.gap));
+  if (L.gap <= 0) return `Supply is now outgrowing demand, by ${g} points.`;
+  if (isRecordWide) return `Demand is outpacing supply by a record ${g} points.`;
+  if (isRecordNarrow) return `Demand leads supply by just ${g} points, the narrowest on record.`;
+  return `Demand is outpacing supply by ${g} points.`;
+};
+
+// ── 2. What moved the gap vs the prior quarter ────────────────────────────
+const changeRule: SummaryRule = ({ latest: L, prior: P }) => {
+  if (!P) return null;
+  const change = L.gap - P.gap;
+  if (Math.abs(change) <= 2) return `The gap held steady from ${P.quarter}.`;
+  const dDem = L.demand - P.demand;
+  const dSup = L.supply - P.supply;
+  const driver = Math.abs(dDem) >= Math.abs(dSup)
+    ? `hyperscaler spending ${dDem >= 0 ? 'sped up' : 'slowed'}`
+    : `chipmakers' supply growth ${dSup >= 0 ? 'picked up' : 'slowed'}`;
+  return `The gap ${change > 0 ? 'widened' : 'narrowed'} because ${driver}.`;
+};
+
+// ── 3. Price check (TrendForce): does pricing agree with the gap? ─────────
+const priceRule: SummaryRule = ({ price: pr, latest: L }) => {
+  if (!pr || pr.lag > 2) return null;
+  const amt = `${Math.round(Math.abs(pr.qoq))}%`;
+  const run = pr.streak >= 2 ? `, ${ordinal(pr.streak)} straight ${pr.qoq > 0 ? 'rise' : 'drop'}` : '';
+  let text: string;
+  if (Math.abs(pr.qoq) < 2) text = 'Prices are flat, so they neither confirm nor contradict the gap.';
+  else if (pr.qoq > 0) text = L.zone === 'act'
+    ? `Prices haven't turned yet: contract prices still up ${amt}.`
+    : `Prices agree: contract prices up ${amt}${run}.`;
+  else text = L.zone === 'safe'
+    ? `Prices disagree: contract prices down ${amt}. Worth watching.`
+    : `Prices agree: contract prices down ${amt}${run}.`;
+  return text;
+};
+
+// ── 4. Next quarter forecast vs "take action" ─────────────────────────────
+const forecastRule: SummaryRule = ({ latest: L, next: N, actThresholdGap }) => {
+  if (!N) {
+    if (L.zone === 'act') return null;
+    return `No forecast yet; take action if the gap drops below ~${Math.round(actThresholdGap)} points.`;
+  }
+  const head = `${N.quarter.split(' ')[0]} forecast:`;
+  const nChange = N.gap - L.gap;
+  if (N.zone === 'act') return `${head} gap narrows into take action.`;
+  if (N.narrowing === 0) return `${head} gap widens to a new 1-year high.`;
+  const dir = Math.abs(nChange) <= 2 ? 'holds steady'
+    : nChange > 0 ? 'widens'
+    : Math.abs(nChange) / Math.max(L.gap, 1) < 0.15 ? 'narrows slightly' : 'narrows';
+  const status = N.narrowing <= 20 ? 'still well short of take action' : 'getting close to take action';
+  return `${head} gap ${dir}, ${status}.`;
+};
+
+export const SUMMARY_RULES: SummaryRule[] = [latestRule, changeRule, priceRule, forecastRule];
+
