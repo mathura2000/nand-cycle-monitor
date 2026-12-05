@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { supabase } from '@/lib/supabase';
-import { quarterAdd, sortQuarters } from '@/lib/quarter';
+import { quarterAdd, quarterSortKey, sortQuarters } from '@/lib/quarter';
 import { computeSupplyByQuarter, type SupplyQuarter } from '@/lib/supply';
 
 const SHEET_ID = '1RFYBmGqCeoG0RwcsXZ5HHrCFqa3ViN-J26g-sAAQEDc';
@@ -152,9 +152,22 @@ function computeForecastDemandIndex(
       if (!base) continue;
       const priorRow = actualSignals.find(r => r.ticker === ticker && r.quarter === priorQ && r.capex_actual_usd);
       const fRow = forecastHypers.find(r => r.ticker === ticker);
-      if (!priorRow || !fRow || fRow.capex_pct == null || fRow.capex_pct === '') continue;
+      if (!priorRow || !fRow) continue;
+      // Read-time carry-forward (same rule as supply, decision "Option A"): an
+      // unguided placeholder repeats the ticker's latest earlier YoY, forecast
+      // or actual. Nothing is written back; the placeholder's low confidence
+      // (0.25 default) widens the cone instead.
+      let yoyRaw = fRow.capex_pct;
+      if (yoyRaw == null || yoyRaw === '') {
+        const earlier = [...actualSignals, ...forecastSignals]
+          .filter(r => r.ticker === ticker && r.capex_pct != null && r.capex_pct !== ''
+            && quarterSortKey(r.quarter as string) < quarterSortKey(fq))
+          .sort((a, b) => quarterSortKey(b.quarter as string) - quarterSortKey(a.quarter as string));
+        yoyRaw = earlier[0]?.capex_pct;
+      }
+      if (yoyRaw == null || yoyRaw === '') continue;
       const priorUsd = Number(priorRow.capex_actual_usd);
-      const yoyPct = Number(fRow.capex_pct);
+      const yoyPct = Number(yoyRaw);
       const estUsd = priorUsd * (1 + yoyPct / 100);
       indices.push((estUsd / base) * 100);
     }
