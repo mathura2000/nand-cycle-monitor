@@ -12,7 +12,13 @@
 //      it never contributes 0 and the vendor is never silently dropped.
 //   #3 The supply index history rebases outright. No dual display series.
 //
-// The node leg (1–5 ordinal) is deliberately untouched here: replacing it is C2.
+//   #5 (C2) Node leg = YoY % change in each vendor's leading-node layer count in
+//      volume production (`node_layer_yoy_pct`), replacing the 1–5 ordinal, which
+//      had ratcheted to 5 for every vendor while measured layer growth was 0.
+//      Read it as LEADING (decision #6): a mass-production announcement precedes
+//      majority-of-bits by roughly 4–8 quarters. If a vendor has no layer value
+//      at all, the ordinal is used as a fallback so a missing column can't zero
+//      the leg; `nodeSource` reports which one was used.
 
 import { quarterSortKey } from './quarter';
 
@@ -46,6 +52,7 @@ export type VendorSupply = {
   /** Quarters since the capex value was reported (0 = reported this quarter). */
   capexCarriedQuarters: number;
   nodeCarriedQuarters: number;
+  nodeSource: 'layer_yoy' | 'ordinal' | null;
   contribution: number | null;
 };
 
@@ -67,7 +74,7 @@ function lastKnown(rows: Row[], field: string, qKey: number): { value: number; a
 
 /**
  * Leading = mean over the fixed cohort of
- *   0.6 × nodeScoreToPercent(node_i) + 0.4 × winsorize(capex_pct_i, ±60)
+ *   0.6 × node_layer_yoy_pct_i + 0.4 × winsorize(capex_pct_i, ±60)
  * Trailing = avg bit_growth_pct across vendors reporting it (unchanged).
  *
  * `signals` decides which quarters are computed. `history` supplies the rows that
@@ -95,16 +102,20 @@ export function computeSupplyByQuarter(signals: Row[], history: Row[] = signals)
       const rows = historyByTicker[t];
       // Cohort membership starts at the vendor's first row in the universe.
       if (rows.length === 0 || quarterSortKey(rows[0].quarter as string) > qKey) continue;
-      const node = lastKnown(rows, 'node_transition_score', qKey);
+      const layer = lastKnown(rows, 'node_layer_yoy_pct', qKey);
+      const ordinal = layer ? null : lastKnown(rows, 'node_transition_score', qKey);
+      const node = layer ?? ordinal;
+      const nodePct = layer ? layer.value : ordinal ? nodeScoreToPercent(ordinal.value) : null;
       const capex = lastKnown(rows, 'capex_pct', qKey);
       const contribution =
-        node && capex
-          ? NODE_WEIGHT * nodeScoreToPercent(node.value) +
+        nodePct != null && capex
+          ? NODE_WEIGHT * nodePct +
             CAPEX_WEIGHT * winsorize(capex.value, -CAPEX_CLIP, CAPEX_CLIP)
           : null;
       breakdown.push({
         ticker: t,
         node: node?.value ?? null,
+        nodeSource: layer ? 'layer_yoy' : ordinal ? 'ordinal' : null,
         capex: capex?.value ?? null,
         nodeCarriedQuarters: node?.age ?? 0,
         capexCarriedQuarters: capex?.age ?? 0,
