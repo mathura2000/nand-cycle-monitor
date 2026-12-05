@@ -113,8 +113,12 @@ Hyperscaler demand flattening or declining
         = time to consider reducing SanDisk exposure
 ```
 
-**Critical framing (settled v13, do not relitigate).** The signal predicts SNDK
-*stock price* direction, not NAND prices.
+**Framing — SUPERSEDED 2026-12-05 (S25 owner decision).** v13 said the signal predicts
+SNDK *stock price* direction. The owner has since ruled: **the tool measures NAND
+supply/demand fundamentals only; share price and market perception are out of scope.**
+The SanDisk-exposure thesis below is kept for history. S25b QA also found the gap is a
+*coincident* fundamentals gauge (it moves with contract prices in the same quarter), not
+a 2–3 quarter lead, so treat the lead times in the table below as unproven.
 
 - Gap widening + inventory falling → prices about to rise → **hold or add**
 - Gap narrowing + inventory rebuilding → prices about to fall → **reduce**
@@ -1134,6 +1138,27 @@ false alarm before trusting act signals.
   disagreement is Q2 → Q3 2026 (baseline flat at the ceiling, C1 +3.2), as S23
   predicted.
 
+### Session 25b — 2026-12-05, data and signal QA (read only)
+
+Owner asked for a step back after the day's fixes: are the data and what the tool shows
+sound for judging fundamentals? Checked all 96 `signals` rows, `pricing`, the live API and
+the code on `main` + PR #26. Nothing written to the DB. **Verdict: the headline holds.**
+Demand growth (69% → 104.5%) runs far ahead of supply growth (peak 34.8 in Q2 2025, 17.5
+now). No error found changes an actual quarter's reading. All 24 hyperscaler YoY cells from
+Q2 2025 on recompute exactly from the EDGAR dollars. Vendor capex errors are mostly hidden by
+the ±60 per-vendor clip. Layer count at zero for 2026 matches the industry: Samsung V10 is
+unconfirmed for H2 2026, SK hynix 375-layer is targeted for end-2026, BiCS10 for 2027.
+With corrected TF rows, the gap correlates 0.7 with same-quarter TF price and 0.4 one
+quarter ahead (n = 9), so it's coincident, not leading. Regressions found: commentary
+quoting old TF values, the stale share-price framing (fixed above), and PR #24's
+vendor-refresh note (carried in below). Issues and fixes are listed in Open questions → S25b.
+
+Carried in from PR #24 (would otherwise be lost to the S24→S25 rename): vendor Q4 2026
+rows refreshed too (owner-approved). MU 85 → 113.4 (FQ1 FY27 guide ~$11.5B *net* vs
+$5.389B *gross*, different bases, clipped either way; becomes actual ~Dec 17). SSNLF
+32 → 49.2 (base error, see Open questions). HXSCL and SNDK stay null/carried. Q4 cone stays
+wide because confidence is the min across rows (0.35).
+
 ### Session 25 — 2026-12-05, meter false-alarm backtest
 
 Question: were the meter's 2024–25 "act" calls false alarms? Report and script are in
@@ -1181,7 +1206,7 @@ at its own 1-year high, its marker sits under the latest dot.
 ### Session 24b — 2026-12-05, gap summary card
 
 - New `lib/gapSummary.ts`: `buildGapFacts()` (prior / latest actual / next forecast, meter positions, record flags, act/safe thresholds in points) and `rulesGapSummary()` (state label, headline, up to 3 bullets).
-- Price-check bullet (owner asked, 4–5 bullets OK if plain English): latest TrendForce contract-price QoQ at or before the latest actual (usually one quarter behind, named in the text) with its streak; it says whether pricing agrees with the gap or contradicts it. Wording says "TrendForce has prices up/down" because 6 of 9 TF rows are start-of-quarter forecasts (S23 caveat), not realised prices. Replay: Q1–Q2 2025 read act while TF prices rose; suggestive only, since the meter's yardstick is SNDK share price (WDC before Feb 2025), not NAND prices.
+- Price-check bullet (owner asked, 4–5 bullets OK if plain English): latest TrendForce contract-price QoQ at or before the latest actual (usually one quarter behind, named in the text) with its streak; it says whether pricing agrees with the gap or contradicts it. Wording says "TrendForce has prices up/down" because 6 of 9 TF rows are start-of-quarter forecasts (S23 caveat), not realised prices. Replay (corrected S25b, after the TF row fix): Q1 2025 read act while TF prices were falling (−12.5%), and Q2 2025 read act as they turned up (+12.5%). The gap trough lags the price trough by about a quarter.
 - `app/page.tsx`: `GapSummaryCard` at the top of the overview (headline, bullets with the forecast bullet greyed and confidence-worded, gap in points, change vs prior, zone-shaded meter with prior/latest/forecast markers). `GapBar` and the chart hover state were removed.
 - Live data (Q3 2026): "Demand pulls further ahead of supply, to the widest gap on record". Gap 87 pts (+11 vs Q2); Q4 2026 forecast ~79 pts, low confidence, 28 pts above act.
 
@@ -1418,6 +1443,30 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 ---
 
 ## 6. Open questions / known issues
+
+**New in Session 25b (data QA; full scorecard in project files `qa/data-qa-scorecard-2026-12-05.md`):**
+
+- **FIXED (owner OK, 2026-12-05): commentary quoted the pre-fix TrendForce prices** in Q2 2024,
+  Q3 2024 and Q1 2025, in both views (6 `config` rows): "glut intact" (now +15.5), "TrendForce
+  −10%" (now +7.5), "declines ease −7.5%" (now −12.5). Those clauses are rewritten; verified by SELECT.
+- **Forecast demand YoY uses a different formula from actual quarters.** Actual = mean of the
+  four `capex_pct`; forecast = `forecastDemandIndex / demandIndex(q−4) − 1` (app/page.tsx).
+  Q4 2026: 92.2 vs 94.9 on the same rows. **FIXED in PR #28:** API `forecastDemandYoY` (mean basis)
+  feeds the meter and the Momentum chart. Q4 2026 now reads 75.8 pts, 12.9% below the high → **monitor**.
+  `forecastMeta[q].carriedCapex` names the carried vendors, and the card says so (Q4: SK Hynix, SanDisk).
+- **Q4 2026 forecast is 9.8% below the 1-year high, 0.2 pts inside "safe".** The demand seam
+  (→12.9%) or SanDisk's carry (→ up to 17%) each flip it to monitor.
+- **SanDisk capex −5.5 is carried into Q4 2026 / Q1 2027**, but Kioxia+SanDisk's FY2026 plan
+  is reportedly +41% YoY (TrendForce, 2026-06-01), so H2 must be sharply up. Flag as low
+  confidence; don't invent a number.
+- **Samsung Q4 2026 forecast base is wrong.** Samsung's Q3 2026 release gives 9M 2026 56.9T,
+  +24.7T YoY, so 9M 2025 = 32.2T, not the 34.3T derived from stored YoY rates. Q4 2025 =
+  52.7 − 32.2 = 20.5T, so Q4 2026 ≈ 27.5/20.5 − 1 = **+34%, not +49.2%**. Samsung's 2025
+  quarterly rows mix slide-deck "PP&E purchase" and release "capex" bases (immaterial for actuals).
+- **MU Q4 2025 `capex_pct` 81.3 vs 68.1 from the stored dollars** (5,389 / 3,206). Clipped at
+  +60 either way, so it doesn't matter. Fix it at the next MU ingest.
+- **Q3 2026's "widest gap on record" rests on Amazon's +120%** ($54B → $77B in one quarter).
+  Re-check at the Q4 ingest.
 
 **New in Session 25:**
 

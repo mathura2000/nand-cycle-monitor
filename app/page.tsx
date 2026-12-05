@@ -41,7 +41,8 @@ interface ApiData {
   narrativesForecastMom: Record<string, string>;
   forecastSupplyIndex: Record<string, number | null>;
   forecastDemandIndex: Record<string, number | null>;
-  forecastMeta: Record<string, { confidence: number; basis: string }>;
+  forecastDemandYoY?: Record<string, number | null>;
+  forecastMeta: Record<string, { confidence: number; basis: string; carriedCapex?: string[] }>;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -440,6 +441,9 @@ export default function OverviewPage() {
     const demandForecastMomVal: number | null = (() => {
       if (isAnchor) return data.demandByQuarter[q] ?? null;
       if (!isForecastQ) return null;
+      // Same basis as actual quarters (mean of hyperscaler YoY%), from the API.
+      const direct = data.forecastDemandYoY?.[q];
+      if (direct != null) return direct;
       const fdi = data.forecastDemandIndex?.[q];
       const priorQ = quarterAdd(q, -4); // same quarter, prior year
       const priorIdx = data.demandIndexByQuarter?.[priorQ] ?? null;
