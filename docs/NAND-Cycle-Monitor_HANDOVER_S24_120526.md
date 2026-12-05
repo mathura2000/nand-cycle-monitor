@@ -145,7 +145,11 @@ signal**. See Architecture → SanDisk's three capex numbers.
       8 Q1 2027 placeholders. Consistency check (incl. new rule F) returns zero rows.
 - [x] **This doc committed to `docs/` and `AGENTS.md` updated** (S24).
 - [x] **C1 built** (S24): decisions #1–#4. PR open; merge = deploy.
-- [ ] **Owner decides on the scale question before C2.** See Gate 3.
+- [x] **Owner decided the scale question** (S24): the meter reads the Momentum gap.
+- [x] **C2 #5 built** (S24): node leg = layer-count YoY. `signals.node_layer_count` /
+      `node_layer_yoy_pct` filled for all 46 vendor rows (Q2 2024 – Q1 2027). PR #23.
+- [x] **Commentary refreshed for the layer-count supply line** (S24, 16 rows).
+- [ ] **Test the meter's 2024–25 "act" readings against prices** (possible false alarm).
 - [x] **v21 committed to the repo** — `docs/NAND-Cycle-Monitor_HANDOFF_v21_2026-11-07.md`
       is at HEAD `502cfd0` and `AGENTS.md` already points at it. v21 §11 said this
       hadn't happened; it had.
@@ -859,6 +863,11 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **Provenance column (#4) not added yet** | With read-time carry, the column's main job (auditing carried values) is done by the API breakdown + rule F. Labelling the other four source classes is still useful but needs a per-cell classification pass the owner should see first. Deferred, not dropped. |
 | **`fill-capex.ts` will NOT flip `is_forecast` per row** (reverses a v17 backlog item) | Flipping one hyperscaler at a time breaks "flip all 8 together", which is what keeps rule D quiet and makes the trigger create the next placeholders once. The script's period table also stops at Q1 2026, so it can't fill current quarters anyway. |
 | **HXSCL calendar entries key to the DART filing date** | The earnings call carries no capex figure. |
+| **The safe/act meter reads the Momentum gap (demand YoY − leading supply) in every view; Momentum is the default view** (PR #23) | The Absorption gap compares a supply *rate* with a cumulative demand *level*, so it widens whenever demand grows and the meter could never say "act". Supersedes v17a's "never revert to YoY% on the gap view": the owner reads shapes, not absolute values. With the switch Q3 2026 reads Balanced and projected Q4 2026 reads act (low confidence 0.35). |
+| **Keep two forecast quarters on the chart; the second is speculative** | Owner wants a two-quarter view with a widening cone. Unsourced placeholders now default to 0.25 confidence (was 0.5) so Q1 2027's cone is wider than Q4's. Carried-forward supply is acceptable there. |
+| **Node leg = layer-count YoY (C2 #5), ordinal kept only as fallback** (owner: "let's do now", then "Yes, write and ship") | The 1–5 ordinal is inverted against measured layer growth. Layer YoY = count(q)/count(q−4) − 1, from the S23 transition dates (MU 232→276 Q4 2024; SSNLF 236→286 Q3 2024; HXSCL 238→321 Q4 2024; SNDK 162→218 Q3 2024). Cohort average reproduces the `node_layer_count` methodology series exactly (0, 7.1, 25.0, 27.4, 27.4, 13.5, then 0). New columns are additive; `node_transition_score` untouched. |
+| **Whole-company capex stays as the direction signal** | Pure NAND capex is ideal but rarely disclosed; the owner wants direction ("is supply growing") over precision. |
+| **Commentary rewritten for 7 actual quarters + Q3 2026 actual + Q4 2026 / Q1 2027 forecasts** (config SIGNAL* rows, owner-approved) | Several said inventory fell when it rose; Q1–Q2 2026 claimed new nodes the layer-count data contradicts; Q2 2026 quoted pre-C1 gap numbers. Review file: project files `narratives/commentary-rewrites-2026-12-05.md`. Stale Q3 2026 SIGNAL_FORECAST* rows were left in place (unused now Q3 is actual; deleting them triggered a Supabase confirmation that never surfaced). |
 
 ### Session 23 decisions — #1–#4 BUILT IN S24; #5–#12 STILL PROPOSED
 
@@ -871,7 +880,7 @@ third are corrections, five are genuine departures, one is a discovery.
 | 2 | **Fixed cohort of 4 with carry-forward** | Extends the Kioxia "a null is not neutral" reasoning. Membership never changes, so levels stay comparable. **Cost: asserts a stale value as current.** | **Departure** |
 | 3 | **Supply index rebases outright, no dual display series** | Measured: 0.936 level correlation, 9 of 10 directions agree. The one disagreement is the live quarter. Two permanent definitions is the failure mode this tool keeps hitting. | Consequence of 1 |
 | 4 | **`provenance` column is required, not optional** | Carry-forward is only safe if staleness is auditable. Values: `edgar`, `h1_derived`, `band_midpoint`, `disclosed_nongaap`, `carried_forward`. | Departure |
-| 5 | **Replace the node ordinal with layer-count YoY** | Swaps 60% of the supply leg onto a different data class. | **Departure** |
+| 5 | **Replace the node ordinal with layer-count YoY** — BUILT S24 | Swaps 60% of the supply leg onto a different data class. | **Departure** |
 | 6 | **The layer index is LEADING, not contemporaneous** | An MP announcement leads majority-of-bits by ~2 years. Changes how every reading is interpreted. | **Departure** |
 | 7 | **NAND-share weighting CLOSED as rejected** (backlog #14, deferred since v14) | SEMI's 40/60 is industry-wide, yields one common factor, and cancels in a weighted mean — unexecutable as written. Scaling a growth rate by a level share is a category error. Direction is 8/10 robust to plausible weights anyway. | Closure |
 | 8 | **Flash Ventures: own USD column, trailing-4Q overlay, state flag. Never in the composite** | A dollar flow averaged with percentages is the tier-score-in-a-percentage-column failure. | Departure (additive) |
@@ -908,6 +917,17 @@ before this was measured. Measure it first next time.
 **S24: reproduce the baseline before comparing against it.** `compare-supply.ts
 --ref=HEAD` reproduced all 11 snapshot rows exactly before the new code was run.
 Without that, any difference could have been the harness.
+
+**S24: a local dev server runs whatever branch its folder is on.** The owner's launcher
+(`Launch Local Apps.command`) starts `npm run dev` in `~/nand-cycle-monitor` without
+touching git, so port 4000 kept serving the stale branch after a merge. The launcher now
+prints a "Code versions" line per repo (branch, commits behind origin/main); it never
+pulls on its own. Check `localhost:4000/api/sheets?action=data` for
+`supplyByQuarter[q].vendors` to confirm a server is on post-C1 code.
+
+**S24: Supabase execute_sql can stall on a hidden confirmation.** A statement containing
+DELETE timed out waiting for an approval the owner never saw. Keep writes as plain
+upserts where possible and run deletes separately.
 
 **S24: DART is not reachable from every environment.** The cloud shell proxy refused
 it; the Chrome extension was offline; the desktop built-in browser worked. Try the
@@ -1017,7 +1037,35 @@ manipulate scale to make a flat line look interesting.
 Reverse chronological. Sessions before v13 are summarised; the detail is in the
 older files, which are left as they were.
 
-### Session 24 — 2026-12-05, Gate 1 close-out + Gate 2 C1
+### Session 24 — 2026-12-05, Gate 1 close-out + Gate 2 C1 + meter switch + C2 #5
+
+**C2 #5 (layer-count node leg), PR #23, commit `5a18553` + data.** Migration
+`add_node_layer_columns`; one UPDATE filled 46 vendor rows; SELECT confirmed 46/46.
+Preview API (Vercel, PR #23 head) shows `nodeSource: layer_yoy` for every vendor.
+Leading supply now: Q2 2024 −3.1, Q3 2024 17.6, Q4 2024 25.2, Q1 2025 33.5,
+**Q2 2025 34.8 (peak)**, Q3 2025 20.7, Q4 2025 13.9, Q1 2026 5.8, Q2 2026 14.3,
+Q3 2026 17.5. Supply now peaks in 2025 and falls into 2026, instead of rising to
+the capex ceiling. Momentum gap: Q3 2026 = 104.5 − 17.5 = 87.0, the widest on
+record, so the meter reads **safe**; projected Q4 2026 reads **Balanced** (low
+confidence). Gap-leads-ASP correlation on changes 0.84 vs 0.49 for C1 (n small,
+same mix caveat as below). Smoothing the layer step function is deferred.
+
+**Demand forecast refresh (owner-approved card).** Q4 2026 hyperscaler rows were
+July estimates (65/85/40/100, avg ~72%), set before the October calls, and showed
+a false slump from 104.5%. Rewritten from October guidance as implied Q4 = FY
+guide − 9M actuals: AMZN 12.2 (~$220B guide; Q3 release verified), GOOG 144.3,
+META 166.3, MSFT 45.8 (">$50bn" scaled to cash basis); confidence 0.6, basis
+cites source. Q4 demand now ~+95%. Caveat: AMZN's guide implies Q4 $44B after
+$77B in Q3; at Q3 run-rate demand would be ~+115%. **Lesson: refresh forecast
+rows in the same sitting as flipping a quarter; they go stale at every earnings
+round.** Demand placeholders now carry forward at read time (commit `b145dd6`,
+same rule as supply), so Q1 2027 shows ~+93%. Meter: safe for Q4 2026 and Q1 2027.
+Commentary refreshed for Q3 2024, Q4 2024, Q4 2025, Q1–Q3 2026 and both
+forecast quarters (16 config rows, verified). Review file: project files
+`narratives/commentary-refresh-layer-2026-12-05.md`. Open: the meter reads act
+for Q3 2024 – Q2 2025, right before the price spike; test whether that is a
+false alarm before trusting act signals.
+
 
 - DART: SK Hynix Q3 2026 분기보고서 `20261116001715` (filed 2026-11-16). 유형자산의 취득:
   Q1 7,657,403 / H1 18,328,836 / 9M 30,998,642; 9M 2025 comparative 15,648,350.
@@ -1269,7 +1317,7 @@ Merging deploys (Vercel auto-deploys `main`). After merge: freeze a new
 against C1, not v21. Then do the config-narrative pass the rebase row called for
 (absolute figures in `config` SIGNAL rows and the write-up are now stale).
 
-### Gate 3 — C2, new signals (only after the scale question below)
+### Gate 3 — C2, new signals (scale question ANSWERED in S24: meter now on the Momentum gap)
 
 **New precondition from S24: decide the scale question first.** Gap = supply index −
 demand index, and demand moves ~6× more than supply, so the gap's turning points are
@@ -1292,6 +1340,13 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 ## 6. Open questions / known issues
 
 **New in Session 24:**
+
+- **Supply leg accuracy is now the main weakness.** 60% of it is the 1–5 node ordinal,
+  pinned at 5 for every vendor while layer-count growth is 0. Owner agreed C2 #5
+  (layer-count YoY) is next. Whole-company capex for SK Hynix/Samsung is mostly
+  HBM/DRAM; accepted for direction.
+- **Q1 2027 needs forecast rows** from management guidance (Q4 calls, late Jan–Feb 2027)
+  for the second forecast quarter to show demand.
 
 - **Scale: should supply and demand be normalised before differencing?** Without it
   no supply-side change moves the gap. Blocks C2's value, not its correctness.

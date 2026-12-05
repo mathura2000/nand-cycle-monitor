@@ -10,7 +10,8 @@
 //
 // rows.json: array of
 //   [ticker, type, quarter, is_forecast, capex_pct, capex_actual_usd,
-//    node_transition_score, bit_growth_pct, inventory_days, asp_change_pct]
+//    node_transition_score, bit_growth_pct, inventory_days, asp_change_pct,
+//    node_layer_count?, node_layer_yoy_pct?]
 // e.g. from: SELECT json_agg(json_build_array(...) ORDER BY quarter_sort_key(quarter), ticker) FROM signals;
 //
 // Prints JSON: { quarter: { supply_index, demand_index, gap, leading } }.
@@ -29,7 +30,8 @@ const removeTicker = args.find(a => a.startsWith('--drop='))?.slice(7);
 const dropQuarter = args.find(a => a.startsWith('--drop-quarter='))?.slice(15);
 
 const COLS = ['ticker', 'type', 'quarter', 'is_forecast', 'capex_pct', 'capex_actual_usd',
-  'node_transition_score', 'bit_growth_pct', 'inventory_days', 'asp_change_pct'];
+  'node_transition_score', 'bit_growth_pct', 'inventory_days', 'asp_change_pct',
+  'node_layer_count', 'node_layer_yoy_pct'];
 type Row = Record<string, unknown>;
 let rows: Row[] = (JSON.parse(fs.readFileSync(rowsPath, 'utf-8')) as unknown[][])
   .map(a => Object.fromEntries(COLS.map((c, i) => [c, a[i]])));
