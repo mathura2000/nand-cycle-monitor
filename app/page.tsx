@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import { Inter } from 'next/font/google';
 import { quarterAdd, sortQuarters } from '@/lib/quarter';
+import { buildGapFacts, rulesGapSummary, type GapFacts, type GapPoint, type Zone } from '@/lib/gapSummary';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
@@ -225,80 +226,89 @@ function Spark({ values, color }: { values: number[]; color: string }) {
   );
 }
 
-// ── Gap bar ────────────────────────────────────────────────────────────────
+// ── Gap summary card ───────────────────────────────────────────────────────
+// Headline + bullets are written by rules (lib/gapSummary.ts) from the same
+// Momentum-gap numbers the meter uses, so the text can never go stale.
 
-function GapBar({
-  supplyLeadingByQuarter,
-  demandByQuarter,
-  gapQ,
-  forecastMeta,
-}: {
-  supplyLeadingByQuarter: Record<string, number | null>;
-  demandByQuarter: Record<string, number | null>;
-  gapQ: string;
-  forecastMeta: Record<string, { confidence: number; basis: string }>;
-}) {
-  const isForecast = !!forecastMeta[gapQ];
-  const allGaps = Object.keys(supplyLeadingByQuarter)
-    .map(q => {
-      const s = supplyLeadingByQuarter[q];
-      const d = demandByQuarter[q];
-      return s != null && d != null ? d - s : null;
-    })
-    .filter((v): v is number => v !== null);
+const ZONE_COLOR: Record<Zone, string> = { safe: '#5dcaa5', monitor: '#c9a84c', act: '#e0685a' };
 
-  const leadingSupply = supplyLeadingByQuarter[gapQ] ?? null;
-  const demand = demandByQuarter[gapQ] ?? null;
-  const gapDiff = leadingSupply != null && demand != null ? demand - leadingSupply : null;
+function GapSummaryCard({ facts }: { facts: GapFacts }) {
+  const summary = rulesGapSummary(facts);
+  const color = ZONE_COLOR[summary.zone];
+  const { prior, latest, next } = facts;
+  const change = prior ? latest.gap - prior.gap : null;
 
-  let position = 50;
-  if (gapDiff !== null && allGaps.length > 1) {
-    const minGap = Math.min(...allGaps);
-    const maxGap = Math.max(...allGaps);
-    const range = maxGap - minGap || 1;
-    position = Math.round(5 + ((gapDiff - minGap) / range) * 90);
-  }
-
-  let statusText = 'No data';
-  if (gapDiff !== null) {
-    if (position > 66) statusText = 'Demand absorbing supply · safe';
-    else if (position > 33) statusText = 'Balanced · monitor';
-    else statusText = 'Supply pressure building · act';
-  }
-  if (isForecast) {
-    const conf = forecastMeta[gapQ]?.confidence;
-    const confLabel = conf == null ? '' : conf < 0.5 ? ` · low confidence ${conf.toFixed(2)}` : ` · confidence ${conf.toFixed(2)}`;
-    statusText = `${statusText} (projected${confLabel})`;
-  }
-
-  const markerOpacity = isForecast ? 0.4 : 0.75;
-
-  const S: Record<string, React.CSSProperties> = {
-    card: {
-      background: '#0b0906', border: '0.5px solid #1e1c18', borderRadius: 10,
-      padding: '12px 22px', marginBottom: 10,
-      display: 'flex', alignItems: 'center', gap: 14,
-      opacity: isForecast ? 0.7 : 1,
-    },
-    label: { fontSize: 9, color: '#6a6050', letterSpacing: '0.07em', textTransform: 'uppercase', width: 85, lineHeight: 1.5 } as React.CSSProperties,
-    track: { flex: 1, height: 3, background: '#252318', borderRadius: 2, position: 'relative' } as React.CSSProperties,
-    fill: { height: '100%', borderRadius: 2, width: `${position}%`, background: '#c9a84c', opacity: markerOpacity } as React.CSSProperties,
-    marker: { position: 'absolute', left: `${position}%`, top: -5, width: 1.5, height: 13, background: '#c9a84c', borderRadius: 1, opacity: markerOpacity } as React.CSSProperties,
-    status: { fontSize: 11, color: isForecast ? '#9a7830' : '#c9a84c', fontWeight: 500, whiteSpace: 'nowrap' } as React.CSSProperties,
+  const marker = (p: GapPoint, kind: 'prior' | 'latest' | 'next') => {
+    const size = kind === 'latest' ? 12 : 9;
+    return (
+      <div key={kind} title={`${p.quarter}: ${Math.round(p.gap)} pts${p.isForecast ? ' (forecast)' : ''}`}
+        style={{
+          position: 'absolute', left: `${p.position}%`, top: '50%', width: size, height: size,
+          transform: 'translate(-50%, -50%)', borderRadius: '50%',
+          background: kind === 'latest' ? ZONE_COLOR[p.zone] : kind === 'prior' ? '#6a6050' : 'transparent',
+          border: kind === 'next' ? `1.5px dashed ${ZONE_COLOR[p.zone]}` : '1.5px solid #0b0906',
+          boxShadow: kind === 'latest' ? `0 0 0 3px ${ZONE_COLOR[p.zone]}33` : undefined,
+          zIndex: kind === 'latest' ? 3 : 2,
+        }} />
+    );
   };
+  const tick = (p: GapPoint, kind: 'prior' | 'latest' | 'next') => (
+    <span key={kind} style={{ position: 'absolute', left: `${p.position}%`, transform: 'translateX(-50%)', whiteSpace: 'nowrap',
+      color: kind === 'latest' ? '#c8bca4' : '#5a5040' }}>
+      {p.quarter.replace(' 20', " '")}{kind === 'next' ? ' fcst' : ''}
+    </span>
+  );
 
   return (
-    <div style={S.card}>
-      <span style={S.label}>Gap closed · act now</span>
-      <div style={S.track}>
-        <div style={S.fill} />
-        <div style={S.marker} />
+    <div style={{ background: '#0b0906', border: '0.5px solid #1e1c18', borderTop: `1.5px solid ${color}`, borderRadius: 10, padding: '16px 22px 18px', marginBottom: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 9, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#7a6e58', marginBottom: 6 }}>
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: color }} />
+        Latest reported · {latest.quarter} · <span style={{ color }}>{summary.stateLabel}</span>
       </div>
-      <span style={{ ...S.label, textAlign: 'right' }}>Gap wide · safe territory</span>
-      <span style={S.status}>· {statusText}</span>
-      <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 99, background: '#111009', color: '#4a4030', border: '0.5px solid #2a2518', whiteSpace: 'nowrap' }}>
-        Momentum gap · always
-      </span>
+      <div style={{ fontSize: 19, fontWeight: 700, color, marginBottom: 10, fontFamily: inter.style.fontFamily, lineHeight: 1.25 }}>
+        {summary.headline}
+      </div>
+      <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 14px' }}>
+        {summary.bullets.map((b, i) => {
+          const isFcst = !!next && i === summary.bullets.length - 1;
+          return (
+            <li key={i} style={{ fontSize: 12, lineHeight: 1.55, color: isFcst ? '#7a6e58' : '#b0a48c', display: 'flex', gap: 8, marginBottom: 4 }}>
+              <span style={{ color: '#4a4030' }}>–</span><span>{b}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div style={{ borderTop: '0.5px solid #1e1c18', paddingTop: 12, display: 'flex', gap: 28, alignItems: 'center' }}>
+        <div style={{ flexShrink: 0 }}>
+          <div style={{ fontSize: 9, color: '#6a6050', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Momentum gap</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: inter.style.fontFamily }}>{Math.round(latest.gap)} pts</div>
+          {change !== null && prior && (
+            <div style={{ fontSize: 10, color: '#7a6e58' }}>
+              {change >= 0 ? '+' : '−'}{Math.abs(Math.round(change))} vs {prior.quarter}
+            </div>
+          )}
+        </div>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: '#6a6050', letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 6 }}>
+            <span>◀ Gap closed · act</span><span>monitor</span><span>Gap wide · safe ▶</span>
+          </div>
+          <div style={{ position: 'relative', height: 14 }}>
+            <div style={{ position: 'absolute', inset: '5px 0', display: 'flex', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ width: '33%', background: '#e0685a40' }} />
+              <div style={{ width: '33%', background: '#c9a84c33', borderLeft: '1px solid #0b0906', borderRight: '1px solid #0b0906' }} />
+              <div style={{ flex: 1, background: '#5dcaa540' }} />
+            </div>
+            {prior && marker(prior, 'prior')}
+            {next && marker(next, 'next')}
+            {marker(latest, 'latest')}
+          </div>
+          <div style={{ position: 'relative', height: 12, fontSize: 8, marginTop: 3 }}>
+            {prior && tick(prior, 'prior')}
+            {next && tick(next, 'next')}
+            {tick(latest, 'latest')}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -313,7 +323,6 @@ export default function OverviewPage() {
   const [showTfPrice, setShowTfPrice] = useState(false);
   const [showAiUrgency, setShowAiUrgency] = useState(false);
   const [showStorageHunger, setShowStorageHunger] = useState(false);
-  const [hoveredQuarter, setHoveredQuarter] = useState<string | null>(null);
   const [chartView, setChartView] = useState<'gap' | 'mom'>('mom');
 
   useEffect(() => {
@@ -474,8 +483,6 @@ export default function OverviewPage() {
     };
   });
 
-  const gapQ = hoveredQuarter ?? latestQ;
-
   // Merged supply/demand for gap bar — includes both actuals and forecast
   // The safe/act meter reads the Momentum gap (demand YoY% minus leading supply,
   // both growth rates) in every view. The Absorption view compares a supply
@@ -487,6 +494,7 @@ export default function OverviewPage() {
     mergedSupplyForGap[row.quarter] = row.leadingSupply ?? row.supplyForecastMom ?? null;
     mergedDemandForGap[row.quarter] = row.demandYoY ?? row.demandForecastMom ?? null;
   }
+  const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {}, data.tfPricingByQuarter ?? {});
   const latestTfPrice = data.latestTfPrice ?? null;
 
   // ── Sparkline series (per-quarter averages) ──────────────────────────────
@@ -561,6 +569,9 @@ export default function OverviewPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+
+      {/* ── Gap summary (halo) ──────────────────────────────────────────── */}
+      {gapFacts && <GapSummaryCard facts={gapFacts} />}
 
       {/* ── Hero chart ──────────────────────────────────────────────────── */}
       <div style={S.chartCard}>
@@ -687,8 +698,6 @@ export default function OverviewPage() {
               <ComposedChart
                 data={chartData}
                 margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
-                onMouseMove={(e) => { if (e.activeLabel) setHoveredQuarter(e.activeLabel as string); }}
-                onMouseLeave={() => setHoveredQuarter(null)}
               >
                 <defs></defs>
                 <CartesianGrid stroke="#1a1812" strokeDasharray="3 5" vertical={false} />
@@ -898,9 +907,6 @@ export default function OverviewPage() {
           <div style={{ height: 320 }} />
         )}
       </div>
-
-      {/* ── Gap bar ──────────────────────────────────────────────────────── */}
-      <GapBar supplyLeadingByQuarter={mergedSupplyForGap} demandByQuarter={mergedDemandForGap} gapQ={gapQ} forecastMeta={data.forecastMeta ?? {}} />
 
       {/* ── Signal panels ───────────────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 20 }}>
