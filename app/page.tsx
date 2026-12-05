@@ -265,7 +265,11 @@ function GapBar({
     else if (position > 33) statusText = 'Balanced · monitor';
     else statusText = 'Supply pressure building · act';
   }
-  if (isForecast) statusText = `${statusText} (projected)`;
+  if (isForecast) {
+    const conf = forecastMeta[gapQ]?.confidence;
+    const confLabel = conf == null ? '' : conf < 0.5 ? ` · low confidence ${conf.toFixed(2)}` : ` · confidence ${conf.toFixed(2)}`;
+    statusText = `${statusText} (projected${confLabel})`;
+  }
 
   const markerOpacity = isForecast ? 0.4 : 0.75;
 
@@ -293,7 +297,7 @@ function GapBar({
       <span style={{ ...S.label, textAlign: 'right' }}>Gap wide · safe territory</span>
       <span style={S.status}>· {statusText}</span>
       <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 99, background: '#111009', color: '#4a4030', border: '0.5px solid #2a2518', whiteSpace: 'nowrap' }}>
-        Absorption gap · always
+        Momentum gap · always
       </span>
     </div>
   );
@@ -310,7 +314,7 @@ export default function OverviewPage() {
   const [showAiUrgency, setShowAiUrgency] = useState(false);
   const [showStorageHunger, setShowStorageHunger] = useState(false);
   const [hoveredQuarter, setHoveredQuarter] = useState<string | null>(null);
-  const [chartView, setChartView] = useState<'gap' | 'mom'>('gap');
+  const [chartView, setChartView] = useState<'gap' | 'mom'>('mom');
 
   useEffect(() => {
     setMounted(true);
@@ -473,14 +477,16 @@ export default function OverviewPage() {
   const gapQ = hoveredQuarter ?? latestQ;
 
   // Merged supply/demand for gap bar — includes both actuals and forecast
-  const mergedSupplyForGap: Record<string, number | null> = {
-    ...data.supplyIndexByQuarter,
-    ...data.forecastSupplyIndex,
-  };
-  const mergedDemandForGap: Record<string, number | null> = {
-    ...demandNormByQuarter,
-    ...forecastDemandNorm,
-  };
+  // The safe/act meter reads the Momentum gap (demand YoY% minus leading supply,
+  // both growth rates) in every view. The Absorption view compares a supply
+  // growth rate with a cumulative demand level, which widens whenever demand grows
+  // at all, so it can never signal "act" while spending is still rising.
+  const mergedSupplyForGap: Record<string, number | null> = {};
+  const mergedDemandForGap: Record<string, number | null> = {};
+  for (const row of chartData) {
+    mergedSupplyForGap[row.quarter] = row.leadingSupply ?? row.supplyForecastMom ?? null;
+    mergedDemandForGap[row.quarter] = row.demandYoY ?? row.demandForecastMom ?? null;
+  }
   const latestTfPrice = data.latestTfPrice ?? null;
 
   // ── Sparkline series (per-quarter averages) ──────────────────────────────

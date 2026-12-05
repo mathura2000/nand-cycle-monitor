@@ -257,7 +257,9 @@ export async function GET(req: NextRequest) {
       const forecastMeta: Record<string, { confidence: number; basis: string }> = {};
       for (const row of forecastSignals) {
         const q = row.quarter as string;
-        const conf = row.forecast_confidence != null ? Number(row.forecast_confidence) : 0.5;
+        // An unsourced rolling placeholder (null confidence) is the most speculative
+        // quarter on the chart, so it must not read as more confident than a sourced one.
+        const conf = row.forecast_confidence != null ? Number(row.forecast_confidence) : 0.25;
         if (!forecastMeta[q]) {
           forecastMeta[q] = { confidence: conf, basis: (row.forecast_basis as string) ?? '' };
         } else {
