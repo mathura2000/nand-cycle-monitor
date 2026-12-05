@@ -297,9 +297,8 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
       </div>
       <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 14px' }}>
         {summary.bullets.map((b, i) => {
-          const isFcst = !!next && i === summary.bullets.length - 1;
           return (
-            <li key={i} style={{ fontSize: 12, lineHeight: 1.55, color: isFcst ? '#7a6e58' : '#b0a48c', display: 'flex', gap: 8, marginBottom: 4 }}>
+            <li key={i} style={{ fontSize: 12, lineHeight: 1.55, color: '#b0a48c', display: 'flex', gap: 8, marginBottom: 4 }}>
               <span style={{ color: '#4a4030' }}>–</span><span>{b}</span>
             </li>
           );
