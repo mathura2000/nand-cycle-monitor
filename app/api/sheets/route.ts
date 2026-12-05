@@ -222,6 +222,37 @@ function computeInventoryByQuarter(signals: SigRow[]): Record<string, number | n
 }
 
 // GET — read a tab, or action=data for pre-processed page data
+// ── NAND tool sales (Lam + AMAT + TEL) ─────────────────────────────────────
+// Commentary only: shown in the gap card and chart tooltip, never in the
+// supply line or meter (owner decision 2026-12-05 after the Formula A backtest).
+type EquipmentRow = { vendor: string; quarter: string; nand_musd: number | string | null };
+interface EquipmentPoint {
+  totalMusd: number;        // all vendors reporting this quarter, USD millions
+  vendors: string[];
+  yoyPct: number | null;    // vs the same quarter a year earlier, like-for-like vendors only
+}
+function computeEquipmentByQuarter(rows: EquipmentRow[]): Record<string, EquipmentPoint> {
+  const byQ: Record<string, Record<string, number>> = {};
+  for (const r of rows) {
+    if (r.nand_musd == null) continue;
+    (byQ[r.quarter] ??= {})[r.vendor] = Number(r.nand_musd);
+  }
+  const out: Record<string, EquipmentPoint> = {};
+  for (const [q, vs] of Object.entries(byQ)) {
+    const [qn, y] = q.split(' ');
+    const prev = byQ[`${qn} ${Number(y) - 1}`];
+    const common = prev ? Object.keys(vs).filter(v => prev[v] != null) : [];
+    const now = common.reduce((a, v) => a + vs[v], 0);
+    const then = common.reduce((a, v) => a + prev![v], 0);
+    out[q] = {
+      totalMusd: Math.round(Object.values(vs).reduce((a, b) => a + b, 0)),
+      vendors: Object.keys(vs).sort(),
+      yoyPct: then > 0 ? Math.round((now / then - 1) * 1000) / 10 : null,
+    };
+  }
+  return out;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get('action');
@@ -229,11 +260,12 @@ export async function GET(req: NextRequest) {
   // Structured data endpoint used by page components — reads from Supabase
   if (action === 'data') {
     try {
-      const [{ data: signalsRows }, { data: forecastRows }, { data: configRows }, { data: pricingRows }] = await Promise.all([
+      const [{ data: signalsRows }, { data: forecastRows }, { data: configRows }, { data: pricingRows }, { data: equipmentRows }] = await Promise.all([
         supabase.from('signals').select('*').or('is_forecast.is.null,is_forecast.eq.false').order('quarter', { ascending: true }),
         supabase.from('signals').select('*').eq('is_forecast', true).order('quarter', { ascending: true }),
         supabase.from('config').select('ticker, quarter, company, type, default_url, notes'),
         supabase.from('pricing').select('quarter, nand_price_qoq_pct'),
+        supabase.from('equipment_spend').select('vendor, quarter, nand_musd'),
       ]);
 
       type CfgRow = Record<string, unknown> & { ticker?: string; quarter?: string; company?: string; type?: string; default_url?: string; notes?: string };
@@ -323,10 +355,12 @@ export async function GET(req: NextRequest) {
       const sortedPricingQs = sortQuarters(Object.keys(tfPricingByQuarter));
       const latestTfPrice = sortedPricingQs.length > 0 ? tfPricingByQuarter[sortedPricingQs.at(-1)!] : null;
 
-      return NextResponse.json({ signals, config, latestQuarter, sourcesCount, totalSources, lastIngested, supplyByQuarter, supplyIndexByQuarter, demandByQuarter, demandIndexByQuarter, inventoryByQuarter, storageByQuarter, urgencyByQuarter, tfPricingByQuarter, latestTfPrice, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, forecastSupplyIndex, forecastDemandIndex, forecastDemandYoY, forecastMeta });
+      const equipmentByQuarter = computeEquipmentByQuarter((equipmentRows ?? []) as EquipmentRow[]);
+
+      return NextResponse.json({ signals, config, latestQuarter, sourcesCount, totalSources, lastIngested, supplyByQuarter, supplyIndexByQuarter, demandByQuarter, demandIndexByQuarter, inventoryByQuarter, storageByQuarter, urgencyByQuarter, tfPricingByQuarter, latestTfPrice, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, forecastSupplyIndex, forecastDemandIndex, forecastDemandYoY, forecastMeta, equipmentByQuarter });
     } catch (error) {
       console.error('Supabase data error:', error);
-      return NextResponse.json({ signals: [], config: [], latestQuarter: '', sourcesCount: 0, totalSources: 8, lastIngested: '', supplyByQuarter: {}, supplyIndexByQuarter: {}, demandByQuarter: {}, demandIndexByQuarter: {}, inventoryByQuarter: {}, storageByQuarter: {}, urgencyByQuarter: {}, tfPricingByQuarter: {}, latestTfPrice: null, narratives: {}, narrativesMom: {}, narrativesForecast: {}, narrativesForecastMom: {}, forecastSupplyIndex: {}, forecastDemandIndex: {}, forecastDemandYoY: {}, forecastMeta: {} });
+      return NextResponse.json({ signals: [], config: [], latestQuarter: '', sourcesCount: 0, totalSources: 8, lastIngested: '', supplyByQuarter: {}, supplyIndexByQuarter: {}, demandByQuarter: {}, demandIndexByQuarter: {}, inventoryByQuarter: {}, storageByQuarter: {}, urgencyByQuarter: {}, tfPricingByQuarter: {}, latestTfPrice: null, narratives: {}, narrativesMom: {}, narrativesForecast: {}, narrativesForecastMom: {}, forecastSupplyIndex: {}, forecastDemandIndex: {}, forecastDemandYoY: {}, forecastMeta: {}, equipmentByQuarter: {} });
     }
   }
 

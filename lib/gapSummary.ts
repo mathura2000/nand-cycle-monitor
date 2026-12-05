@@ -34,6 +34,13 @@ export interface GapFacts {
   actThresholdGap: number;  // gap (pts) below which the latest quarter would read "take action"
   safeThresholdGap: number; // gap (pts) above which the latest quarter would read "safe"
   price: PricePoint | null; // latest TrendForce read at or before the latest actual
+  equipment: EquipmentFact | null; // NAND tool sales (Lam+AMAT+TEL), commentary only
+}
+
+export interface EquipmentFact {
+  quarter: string;
+  yoyPct: number;   // like-for-like vendors vs the same quarter a year earlier
+  totalMusd: number;
 }
 
 export interface PricePoint {
@@ -99,6 +106,7 @@ export function buildGapFacts(
   latestActual: string,
   forecastMeta: Record<string, { confidence: number; carriedCapex?: string[] }>,
   priceByQuarter: Record<string, number | null> = {},
+  equipmentByQuarter: Record<string, { totalMusd: number; yoyPct: number | null }> = {},
 ): GapFacts | null {
   const gaps: Record<string, number> = {};
   for (const q of Object.keys(supplyByQuarter)) {
@@ -150,6 +158,7 @@ export function buildGapFacts(
 
   return {
     price: latestPrice(priceByQuarter, latestActual),
+    equipment: latestEquipment(equipmentByQuarter, latestActual),
     prior: priorQ ? point(priorQ) : null,
     latest: point(latestActual)!,
     next: nextQ ? point(nextQ) : null,
@@ -176,6 +185,19 @@ function latestPrice(prices: Record<string, number | null>, latestActual: string
   let streak = 0;
   for (let i = qs.length - 1; i >= 0 && quarterSortKey(qs[i]) === quarterSortKey(q) - streak && Math.sign(prices[qs[i]]!) === sign; i--) streak++;
   return { quarter: q, qoq: r1(qoq), streak, lag: latestKey - quarterSortKey(q) };
+}
+
+// Tool-maker reports land with the chipmakers', so only the latest actual
+// quarter (or the one before it) counts; older reads say nothing new.
+function latestEquipment(
+  eq: Record<string, { totalMusd: number; yoyPct: number | null }>,
+  latestActual: string,
+): EquipmentFact | null {
+  for (const q of [latestActual, quarterAdd(latestActual, -1)]) {
+    const e = eq[q];
+    if (e && e.yoyPct != null) return { quarter: q, yoyPct: r1(e.yoyPct), totalMusd: e.totalMusd };
+  }
+  return null;
 }
 
 export function rulesGapSummary(f: GapFacts): GapSummary {
@@ -270,5 +292,22 @@ const forecastRule: SummaryRule = ({ latest: L, next: N, actThresholdGap }) => {
   return `${head} gap ${dir}, ${status}.`;
 };
 
-export const SUMMARY_RULES: SummaryRule[] = [latestRule, changeRule, priceRule, forecastRule];
+// -- 5. NAND tool sales: early hint of supply the line can't see yet ---------
+// Commentary only (owner decision 2026-12-05): equipment spend is not in the
+// supply line because it tracked prices worse in the backtest. Speaks up only
+// when tool sales move enough to matter; quiet in between.
+export const EQUIP_WARN_YOY = 50;   // % YoY at or above which tool sales flag more supply coming
+export const EQUIP_EASE_YOY = -25;  // % YoY at or below which they flag supply easing
+const equipmentRule: SummaryRule = ({ equipment: e }) => {
+  if (!e) return null;
+  const y = e.yoyPct;
+  if (y >= EQUIP_WARN_YOY) {
+    const amt = y >= 90 && y < 110 ? 'doubled' : y >= 190 && y < 210 ? 'tripled' : `up ${Math.round(y)}%`;
+    return `Supply warning: NAND tool sales ${amt} from a year ago.`;
+  }
+  if (y <= EQUIP_EASE_YOY) return `Supply easing: NAND tool sales down ${Math.round(-y)}% from a year ago.`;
+  return null;
+};
+
+export const SUMMARY_RULES: SummaryRule[] = [latestRule, changeRule, priceRule, forecastRule, equipmentRule];
 
