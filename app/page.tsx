@@ -239,12 +239,38 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
   const { prior, latest, next } = facts;
   const change = prior ? latest.gap - prior.gap : null;
 
-  const marker = (p: GapPoint, kind: 'prior' | 'latest' | 'next') => {
+  // Markers that land on (nearly) the same spot, e.g. two quarters both at their
+  // 1-year high and pinned to the safe end, are fanned out a few pixels apart in
+  // date order so every dot and label stays visible. The latest actual keeps its
+  // true position; neighbours step away from it. Zone maths is untouched.
+  type Kind = 'prior' | 'latest' | 'next';
+  const NUDGE_PX = 20;      // dot spacing inside a cluster
+  const CLASH_PCT = 3;      // positions closer than this (% of strip) are a cluster
+  const shift: Record<Kind, number> = { prior: 0, latest: 0, next: 0 };
+  const clashLatest = (p: GapPoint | null) => !!p && Math.abs(p.position - latest.position) < CLASH_PCT;
+  if (clashLatest(prior)) shift.prior = -NUDGE_PX;
+  if (clashLatest(next)) shift.next = NUDGE_PX;
+  // Prior and next can also clash with each other while clear of the latest.
+  if (prior && next && !shift.prior && !shift.next && Math.abs(prior.position - next.position) < CLASH_PCT) {
+    shift.prior = -NUDGE_PX / 2; shift.next = NUDGE_PX / 2;
+  }
+  const left = (p: GapPoint, kind: Kind) => shift[kind] ? `calc(${p.position}% + ${shift[kind]}px)` : `${p.position}%`;
+  // Labels in a cluster hang away from each other so they never overprint.
+  const labelAnchor = (kind: Kind): string => {
+    if (shift[kind] < 0) return 'translateX(calc(-100% + 4px))';
+    if (shift[kind] > 0) return 'translateX(-4px)';
+    if (kind === 'latest' && shift.prior && shift.next) return 'translateX(-50%)';
+    if (kind === 'latest' && shift.prior) return 'translateX(-4px)';
+    if (kind === 'latest' && shift.next) return 'translateX(calc(-100% + 4px))';
+    return 'translateX(-50%)';
+  };
+
+  const marker = (p: GapPoint, kind: Kind) => {
     const size = kind === 'latest' ? 12 : 9;
     return (
       <div key={kind} title={`${p.quarter}: ${Math.round(p.gap)} pts, ${p.narrowing > 0 ? `${Math.round(p.narrowing)}% below 1-yr high (${p.peakQuarter})` : 'at its 1-yr high'}${p.isForecast ? ' (forecast)' : ''}`}
         style={{
-          position: 'absolute', left: `${p.position}%`, top: '50%', width: size, height: size,
+          position: 'absolute', left: left(p, kind), top: '50%', width: size, height: size,
           transform: 'translate(-50%, -50%)', borderRadius: '50%',
           background: kind === 'latest' ? ZONE_COLOR[p.zone] : kind === 'prior' ? '#6a6050' : 'transparent',
           border: kind === 'next' ? `1.5px dashed ${ZONE_COLOR[p.zone]}` : '1.5px solid #0b0906',
@@ -253,8 +279,8 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
         }} />
     );
   };
-  const tick = (p: GapPoint, kind: 'prior' | 'latest' | 'next') => (
-    <span key={kind} style={{ position: 'absolute', left: `${p.position}%`, transform: 'translateX(-50%)', whiteSpace: 'nowrap',
+  const tick = (p: GapPoint, kind: Kind) => (
+    <span key={kind} style={{ position: 'absolute', left: left(p, kind), transform: labelAnchor(kind), whiteSpace: 'nowrap',
       color: kind === 'latest' ? '#c8bca4' : '#5a5040' }}>
       {p.quarter.replace(' 20', " '")}{kind === 'next' ? ' fcst' : ''}
     </span>
