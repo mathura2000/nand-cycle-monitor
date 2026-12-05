@@ -7,7 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Project documentation
 
-**Current handoff:** `docs/NAND-Cycle-Monitor_HANDOVER_S24_120526.md`
+**Current handoff:** `docs/NAND-Cycle-Monitor_HANDOVER_S25_120526.md`
 
 Single canonical, living doc: updated in place each session and renamed
 `NAND-Cycle-Monitor_HANDOVER_S{N}_{MMDDYY}.md`. It holds the narrative (context,

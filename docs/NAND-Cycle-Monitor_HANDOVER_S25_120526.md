@@ -1,6 +1,13 @@
 # NAND Cycle Monitor: Handover
 
-**Last updated: 2026-12-05 (Session 24).** Session 24 **closed out Q3 2026 (Gate 1)
+**Last updated: 2026-12-05 (Session 25, meter backtest).** **S25 headline: the meter's
+"act" calls were half false alarms, and its bigger miss was reading "safe" in Q1–Q2 2026
+right before SNDK fell 57% and 54%.** The moving min/max zones were not the cause: a
+real-time replay gives identical calls. Fixed thresholds never fire, because the gap never
+went below 34 pts. The share price led the gap. Full table in Session 25 below. No code or
+DB change. The owner has not yet decided what the meter should become.
+
+**Session 24 summary:** Session 24 **closed out Q3 2026 (Gate 1)
 and built C1 (Gate 2)**. SK Hynix's 분기보고서 landed on DART on **2026-11-16**; Q3 2026
 HXSCL capex is **+151.8% YoY** and all 8 Q3 2026 rows are now actual. C1 (per-vendor
 winsorization, fixed cohort with carry-forward) is in a PR. **Verdict against the
@@ -905,6 +912,15 @@ independent of the gap turning, and the monitor as designed would never surface 
 
 ## 3. Lessons learned
 
+**S25: test a signal against the thing it is meant to time, before tuning it.** The
+meter was built and tuned (min/max zones, layer leg, card) without ever being scored
+against SNDK's share price. The first scoring showed the premise points the wrong way for
+stock timing. The suspected bug (moving zones) changed nothing. Score first, then tune.
+
+**S25: the cloud proxy blocks Yahoo and Stooq price APIs.** Month-end closes came from
+digrin.com via WebFetch (adjusted and real columns). Check for splits: SNDK went 8:1 in
+Nov 2026 and SOXX also shows a break in Nov 2026.
+
 **S24: an acceptance test can pass by construction.** Criteria 1 and 2 were always
 going to pass once clipping moved per vendor — SNDK is the only vendor inside ±60,
 so it has to matter. Only criterion 3 tested anything, and it failed. Write
@@ -1105,6 +1121,37 @@ false alarm before trusting act signals.
 - Supply index alone: direction agrees 8 of 9 quarters with the baseline; the
   disagreement is Q2 → Q3 2026 (baseline flat at the ceiling, C1 +3.2), as S23
   predicted.
+
+### Session 25 — 2026-12-05, meter false-alarm backtest
+
+Question: were the meter's 2024–25 "act" calls false alarms? Report and script are in
+project files `meter-test/` and `scripts/meter-backtest.py`. Read-only, with nothing
+written to the DB. Gap = demand YoY − leading supply, from the live API. A reading counts as
+known 2 months after quarter end. Stock = WDC holder package before the Feb 2025 spin
+(WDC + ⅓ SNDK), SNDK after (8:1 split Nov 2026 adjusted). Prices: digrin month-end.
+
+| Quarter | Gap | Meter (today = real-time replay) | Stock +1Q | +2Q | SOXX +1Q/+2Q |
+|---|---|---|---|---|---|
+| Q2 2024 | 82.6 | safe | +11% | −2% | −7/−10 |
+| Q3 2024 | 47.2 | act | −12% | −12% | −3/−5 |
+| Q4 2024 | 47.3 | act | −20% | +12% | −2/+18 |
+| Q1 2025 | 35.3 | act | +39% | +492% | +20/+45 |
+| Q2 2025 | 34.7 | act | +326% | +1111% | +21/+44 |
+| Q3 2025 | 53.3 | monitor | +185% | +659% | +19/+92 |
+| Q4 2025 | 54.6 | monitor | +167% | +147% | +62/+45 |
+| Q1 2026 | 73.0 | safe | −8% | −57% | −10/n/a |
+| Q2 2026 | 75.7 | safe | −54% | — | n/a |
+| Q3 2026 | 87.0 | safe | not yet | | |
+
+Rules compared. Current meter: 4 act calls, 1.5 right, 2 badly wrong, and it missed the
+2026 top. Act if gap < 0 or < 25: never fires. Convergence (supply up 2 quarters while
+demand eases): Q4'24 and Q2'25, 0.5 right. Contrarian hypothesis (act if gap ≥ 70): Q2'24,
+Q1'26, Q2'26, 2 right and 1 mixed, and it caught the top. n = 8 from one cycle, so this is a
+hypothesis only. Also uses today's revised data, not point-in-time vintages.
+
+**Data issue:** DB TrendForce Q2 2024 = −17.5%, but TrendForce's published 2Q24 NAND
+contract guide was +13–18% (StorageNewsletter 2024-04-11). Probable sign error. Check the
+other 2024 rows too. Not fixed (needs owner OK).
 
 ### Session 24b — 2026-12-05, gap summary card
 
@@ -1347,6 +1394,19 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 
 ## 6. Open questions / known issues
 
+**New in Session 25:**
+
+- **What is the meter for?** As a fundamentals gauge it works. As an SNDK sell timer it
+  points the wrong way in the one cycle we have (safe at the June 2026 top, act at the
+  April 2025 bottom). Owner to decide: relabel the meter and card, or build a separate
+  sell rule.
+- **Backfill 2017–2023** (2018 peak, 2022 bust) to test the contrarian "gap at cycle high
+  and rolling over" rule on more than one cycle. Demand (hyperscaler capex) comes from EDGAR.
+  Supply needs vendor capex plus layer-count transition dates.
+- **Card today reads "safe" at a record gap while SNDK is ~68% off its June high.**
+  The wording may mislead until the question above is settled.
+- **TrendForce Q2 2024 sign** (see the S25 log). Fix after an owner check.
+
 **New in Session 24:**
 
 - **Gap card amplifies the meter.** The card's state label and "act" headline come straight from the meter's min–max zones (thresholds move as new extremes arrive; today act < ~51 pts, safe > ~70 pts). Run the 2024–25 false-"act" test before trusting a red card. Replaying the rules on history labels Q3 2024, Q1 2025 and Q2 2025 as act.
@@ -1456,7 +1516,7 @@ than picking one now.
 ### Next session — scale question, then C2 (Claude Code)
 
 ```
-Read docs/NAND-Cycle-Monitor_HANDOVER_S24_120526.md fully (AGENTS.md points at it).
+Read docs/NAND-Cycle-Monitor_HANDOVER_S25_120526.md fully (AGENTS.md points at it).
 Supabase MCP: snmcikbbkbhzcbyrpqtt. Routes in ./app/. Never touch app/layout.tsx or
 app/globals.css. Show the diff and get an explicit yes before writing to signals.
 
