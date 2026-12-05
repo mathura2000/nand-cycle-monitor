@@ -21,6 +21,7 @@ export interface GapPoint {
   zone: Zone;
   isForecast: boolean;
   confidence: number | null;
+  carriedCapex: string[]; // forecast only: vendors whose capex is carried forward, not guided
 }
 
 export interface GapFacts {
@@ -100,7 +101,7 @@ export function buildGapFacts(
   supplyByQuarter: Record<string, number | null>,
   demandByQuarter: Record<string, number | null>,
   latestActual: string,
-  forecastMeta: Record<string, { confidence: number }>,
+  forecastMeta: Record<string, { confidence: number; carriedCapex?: string[] }>,
   priceByQuarter: Record<string, number | null> = {},
 ): GapFacts | null {
   const gaps: Record<string, number> = {};
@@ -138,6 +139,7 @@ export function buildGapFacts(
       peakGap: r1(peak), peakQuarter: peakQ, narrowing: r1(narrowing),
       position: positionFor(narrowing), zone: zoneFor(narrowing), isForecast,
       confidence: isForecast ? forecastMeta[q].confidence : null,
+      carriedCapex: isForecast ? (forecastMeta[q].carriedCapex ?? []) : [],
     };
   };
 
@@ -162,6 +164,10 @@ export function buildGapFacts(
     safeThresholdGap: r1(latestPeak * (1 - SAFE_MAX_NARROWING / 100)),
   };
 }
+
+const VENDOR_NAMES: Record<string, string> = { HXSCL: 'SK Hynix', MU: 'Micron', SNDK: 'SanDisk', SSNLF: 'Samsung' };
+const listWords = (xs: string[]) =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
 const ordinal = (n: number) => {
   const words = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
@@ -266,8 +272,11 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
       ? `That would be ${Math.round(N.narrowing)}% below its 1-year high, in the take-action zone.`
       : N.narrowing === 0 ? 'That would be a new 1-year high.'
       : `That would be ${Math.round(N.narrowing)}% below its 1-year high (${N.peakQuarter}); take action starts at ${ACT_MIN_NARROWING}%.`;
+    const carried = N.carriedCapex.map(t => VENDOR_NAMES[t] ?? t);
+    const carriedNote = carried.length === 0 ? ''
+      : ` Supply repeats the last reported capex for ${listWords(carried)}, which ${carried.length === 1 ? 'has' : 'have'} no guidance for this quarter yet.`;
     bullets.push(
-      `${N.quarter} forecast (${conf}): the gap would ${nDir} (demand ${pct(N.demand)}, supply ${pct(N.supply)}). ${tail}`,
+      `${N.quarter} forecast (${conf}): the gap would ${nDir} (demand ${pct(N.demand)}, supply ${pct(N.supply)}). ${tail}${carriedNote}`,
     );
   } else {
     if (L.zone !== 'act') bullets.push(`There's no forecast for next quarter yet. The meter reads take action if the gap falls below about ${pts(f.actThresholdGap)}, ${ACT_MIN_NARROWING}% under its 1-year high of ${pts(L.peakGap)}.`);

@@ -68,6 +68,35 @@ function computeDemandByQuarter(signals: SigRow[]): Record<string, number | null
   return result;
 }
 
+// Forecast demand growth on the same basis as actual quarters (computeDemandByQuarter):
+// the simple mean of the four hyperscalers' capex YoY%. Before S25b the page derived it
+// from the demand index ratio, which reads ~3 pts higher on the same rows (Q4 2026:
+// 94.9 vs 92.2) and put a method seam at the actual/forecast boundary of the meter.
+// Unguided placeholders carry the ticker's latest earlier YoY (decision "Option A").
+function computeForecastDemandYoY(
+  actualSignals: SigRow[],
+  forecastSignals: SigRow[],
+  forecastQuarters: string[]
+): Record<string, number | null> {
+  const result: Record<string, number | null> = {};
+  const all = [...actualSignals, ...forecastSignals];
+  for (const fq of forecastQuarters) {
+    const vals: number[] = [];
+    for (const row of forecastSignals.filter(r => r.type === 'hyperscaler' && r.quarter === fq)) {
+      let yoy = row.capex_pct;
+      if (yoy == null || yoy === '') {
+        yoy = all
+          .filter(r => r.ticker === row.ticker && r.capex_pct != null && r.capex_pct !== ''
+            && quarterSortKey(r.quarter as string) < quarterSortKey(fq))
+          .sort((a, b) => quarterSortKey(b.quarter as string) - quarterSortKey(a.quarter as string))[0]?.capex_pct;
+      }
+      if (yoy != null && yoy !== '') vals.push(Number(yoy));
+    }
+    result[fq] = vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+  }
+  return result;
+}
+
 function computeStorageByQuarter(signals: SigRow[]): Record<string, number | null> {
   const hyperscalers = signals.filter(r => r.type === 'hyperscaler');
   const quarters = [...new Set(hyperscalers.map(r => r.quarter as string))];
@@ -266,15 +295,21 @@ export async function GET(req: NextRequest) {
         if (base?.['capex_actual_usd']) baseActualsForDemand[ticker] = Number(base['capex_actual_usd']);
       }
       const forecastDemandIndex = computeForecastDemandIndex(signals, forecastSignals, baseActualsForDemand, forecastQuarters);
+      const forecastDemandYoY = computeForecastDemandYoY(signals, forecastSignals, forecastQuarters);
 
-      const forecastMeta: Record<string, { confidence: number; basis: string }> = {};
+      const forecastMeta: Record<string, { confidence: number; basis: string; carriedCapex: string[] }> = {};
       for (const row of forecastSignals) {
         const q = row.quarter as string;
         // An unsourced rolling placeholder (null confidence) is the most speculative
         // quarter on the chart, so it must not read as more confident than a sourced one.
         const conf = row.forecast_confidence != null ? Number(row.forecast_confidence) : 0.25;
         if (!forecastMeta[q]) {
-          forecastMeta[q] = { confidence: conf, basis: (row.forecast_basis as string) ?? '' };
+          // Vendors whose capex in this forecast quarter is a carried-forward value, not
+          // guidance (e.g. SanDisk's Kioxia H1 proxy). The card names them so a carried
+          // number doesn't read as a forecast.
+          const carriedCapex = (forecastSupplyByQuarter[q]?.vendors ?? [])
+            .filter(v => v.capexCarriedQuarters > 0).map(v => v.ticker);
+          forecastMeta[q] = { confidence: conf, basis: (row.forecast_basis as string) ?? '', carriedCapex };
         } else {
           forecastMeta[q].confidence = Math.min(forecastMeta[q].confidence, conf);
         }
@@ -288,10 +323,10 @@ export async function GET(req: NextRequest) {
       const sortedPricingQs = sortQuarters(Object.keys(tfPricingByQuarter));
       const latestTfPrice = sortedPricingQs.length > 0 ? tfPricingByQuarter[sortedPricingQs.at(-1)!] : null;
 
-      return NextResponse.json({ signals, config, latestQuarter, sourcesCount, totalSources, lastIngested, supplyByQuarter, supplyIndexByQuarter, demandByQuarter, demandIndexByQuarter, inventoryByQuarter, storageByQuarter, urgencyByQuarter, tfPricingByQuarter, latestTfPrice, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, forecastSupplyIndex, forecastDemandIndex, forecastMeta });
+      return NextResponse.json({ signals, config, latestQuarter, sourcesCount, totalSources, lastIngested, supplyByQuarter, supplyIndexByQuarter, demandByQuarter, demandIndexByQuarter, inventoryByQuarter, storageByQuarter, urgencyByQuarter, tfPricingByQuarter, latestTfPrice, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, forecastSupplyIndex, forecastDemandIndex, forecastDemandYoY, forecastMeta });
     } catch (error) {
       console.error('Supabase data error:', error);
-      return NextResponse.json({ signals: [], config: [], latestQuarter: '', sourcesCount: 0, totalSources: 8, lastIngested: '', supplyByQuarter: {}, supplyIndexByQuarter: {}, demandByQuarter: {}, demandIndexByQuarter: {}, inventoryByQuarter: {}, storageByQuarter: {}, urgencyByQuarter: {}, tfPricingByQuarter: {}, latestTfPrice: null, narratives: {}, narrativesMom: {}, narrativesForecast: {}, narrativesForecastMom: {}, forecastSupplyIndex: {}, forecastDemandIndex: {}, forecastMeta: {} });
+      return NextResponse.json({ signals: [], config: [], latestQuarter: '', sourcesCount: 0, totalSources: 8, lastIngested: '', supplyByQuarter: {}, supplyIndexByQuarter: {}, demandByQuarter: {}, demandIndexByQuarter: {}, inventoryByQuarter: {}, storageByQuarter: {}, urgencyByQuarter: {}, tfPricingByQuarter: {}, latestTfPrice: null, narratives: {}, narrativesMom: {}, narrativesForecast: {}, narrativesForecastMom: {}, forecastSupplyIndex: {}, forecastDemandIndex: {}, forecastDemandYoY: {}, forecastMeta: {} });
     }
   }
 
