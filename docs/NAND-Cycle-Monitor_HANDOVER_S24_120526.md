@@ -148,8 +148,8 @@ signal**. See Architecture → SanDisk's three capex numbers.
 - [x] **Owner decided the scale question** (S24): the meter reads the Momentum gap.
 - [x] **C2 #5 built** (S24): node leg = layer-count YoY. `signals.node_layer_count` /
       `node_layer_yoy_pct` filled for all 46 vendor rows (Q2 2024 – Q1 2027). PR #23.
-- [ ] **Refresh commentary that quotes pre-layer supply figures** (e.g. Q3 2026
-      "supply composite +38.5", "Momentum gap reads Balanced"). Owner: later.
+- [x] **Commentary refreshed for the layer-count supply line** (S24, 16 rows).
+- [ ] **Test the meter's 2024–25 "act" readings against prices** (possible false alarm).
 - [x] **v21 committed to the repo** — `docs/NAND-Cycle-Monitor_HANDOFF_v21_2026-11-07.md`
       is at HEAD `502cfd0` and `AGENTS.md` already points at it. v21 §11 said this
       hadn't happened; it had.
@@ -1049,6 +1049,22 @@ the capex ceiling. Momentum gap: Q3 2026 = 104.5 − 17.5 = 87.0, the widest on
 record, so the meter reads **safe**; projected Q4 2026 reads **Balanced** (low
 confidence). Gap-leads-ASP correlation on changes 0.84 vs 0.49 for C1 (n small,
 same mix caveat as below). Smoothing the layer step function is deferred.
+
+**Demand forecast refresh (owner-approved card).** Q4 2026 hyperscaler rows were
+July estimates (65/85/40/100, avg ~72%), set before the October calls, and showed
+a false slump from 104.5%. Rewritten from October guidance as implied Q4 = FY
+guide − 9M actuals: AMZN 12.2 (~$220B guide; Q3 release verified), GOOG 144.3,
+META 166.3, MSFT 45.8 (">$50bn" scaled to cash basis); confidence 0.6, basis
+cites source. Q4 demand now ~+95%. Caveat: AMZN's guide implies Q4 $44B after
+$77B in Q3; at Q3 run-rate demand would be ~+115%. **Lesson: refresh forecast
+rows in the same sitting as flipping a quarter; they go stale at every earnings
+round.** Demand placeholders now carry forward at read time (commit `b145dd6`,
+same rule as supply), so Q1 2027 shows ~+93%. Meter: safe for Q4 2026 and Q1 2027.
+Commentary refreshed for Q3 2024, Q4 2024, Q4 2025, Q1–Q3 2026 and both
+forecast quarters (16 config rows, verified). Review file: project files
+`narratives/commentary-refresh-layer-2026-12-05.md`. Open: the meter reads act
+for Q3 2024 – Q2 2025, right before the price spike; test whether that is a
+false alarm before trusting act signals.
 
 
 - DART: SK Hynix Q3 2026 분기보고서 `20261116001715` (filed 2026-11-16). 유형자산의 취득:
