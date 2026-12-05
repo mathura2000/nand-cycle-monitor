@@ -1459,7 +1459,7 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 - **SanDisk capex −5.5 is carried into Q4 2026 / Q1 2027**, but Kioxia+SanDisk's FY2026 plan
   is reportedly +41% YoY (TrendForce, 2026-06-01), so H2 must be sharply up. Flag as low
   confidence; don't invent a number.
-- **Samsung Q4 2026 forecast base is wrong.** Samsung's Q3 2026 release gives 9M 2026 56.9T,
+- **FIXED (owner OK, 2026-12-05): Samsung Q4 2026 row 49.2 → 34.1, verified by SELECT; Q4 gap now ~77 pts, 11% below high, monitor.** Was: Samsung Q4 2026 forecast base is wrong. Samsung's Q3 2026 release gives 9M 2026 56.9T,
   +24.7T YoY, so 9M 2025 = 32.2T, not the 34.3T derived from stored YoY rates. Q4 2025 =
   52.7 − 32.2 = 20.5T, so Q4 2026 ≈ 27.5/20.5 − 1 = **+34%, not +49.2%**. Samsung's 2025
   quarterly rows mix slide-deck "PP&E purchase" and release "capex" bases (immaterial for actuals).
