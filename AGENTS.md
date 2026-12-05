@@ -7,12 +7,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Project documentation
 
-**Current handoff:** `docs/NAND-Cycle-Monitor_HANDOFF_v21_2026-11-07.md`
+**Current handoff:** `docs/NAND-Cycle-Monitor_HANDOVER_S24_120526.md`
 
-Single canonical doc. Part One is narrative (context, findings, decisions, next
-steps, session prompts); Part Two is the quarterly ingest operating procedure
-(sources, CIKs, derivation rules, DART steps, filing calendar, consistency check SQL,
-write procedure). It supersedes HANDOFF v20 and the retired `INGEST_RUNBOOK.md`.
+Single canonical, living doc: updated in place each session and renamed
+`NAND-Cycle-Monitor_HANDOVER_S{N}_{MMDDYY}.md`. It holds the narrative (context,
+decisions, lessons, session log, next steps, session starters) and the quarterly
+ingest operating procedure (sources, CIKs, DART steps, calendar, consistency check
+SQL, write procedure). It supersedes HANDOFF v20-v22 and `INGEST_RUNBOOK.md`.
 
 Read it fully before touching signal logic, ingest, or chart rendering.
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
 import { supabase } from '@/lib/supabase';
 import { quarterAdd, sortQuarters } from '@/lib/quarter';
+import { computeSupplyByQuarter, type SupplyQuarter } from '@/lib/supply';
 
 const SHEET_ID = '1RFYBmGqCeoG0RwcsXZ5HHrCFqa3ViN-J26g-sAAQEDc';
 
@@ -47,59 +48,10 @@ function parseTab(rows: string[][]): Record<string, string>[] {
 
 // ── Composite signal computation ───────────────────────────────────────────
 
-// node score (1-5) → equivalent % via breakpoint interpolation
-// 1=-20, 2=-5, 3=0, 4=15, 5=35
-function nodeScoreToPercent(score: number): number {
-  const map: Record<number, number> = { 1: -20, 2: -5, 3: 0, 4: 15, 5: 35 };
-  const lo = Math.floor(score);
-  const hi = Math.ceil(score);
-  if (lo === hi) return map[lo] ?? 0;
-  return (map[lo] ?? 0) + ((map[hi] ?? 0) - (map[lo] ?? 0)) * (score - lo);
-}
-
-function winsorize(v: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, v));
-}
-
 type SigRow = Record<string, unknown> & { quarter?: string; extracted_at?: string };
 
-// Leading = 80% node_transition_score (normalized to %) + 20% vendor capex_pct
-// Trailing = avg bit_growth_pct across vendors
-function computeSupplyByQuarter(signals: SigRow[]): Record<string, { leading: number | null; trailing: number | null }> {
-  const vendors = signals.filter(r => r.type === 'vendor');
-  const quarters = [...new Set(vendors.map(r => r.quarter as string))];
-  const result: Record<string, { leading: number | null; trailing: number | null }> = {};
-
-  for (const q of quarters) {
-    const qRows = vendors.filter(r => r.quarter === q);
-    const nodeRows = qRows.filter(r => r.node_transition_score != null && r.node_transition_score !== '');
-    const capexRows = qRows.filter(r => r.capex_pct != null && r.capex_pct !== '');
-    const bitRows = qRows.filter(r => r.bit_growth_pct != null && r.bit_growth_pct !== '');
-
-    let leading: number | null = null;
-    if (nodeRows.length > 0) {
-      const avgNode = nodeRows.reduce((s, r) => s + Number(r.node_transition_score), 0) / nodeRows.length;
-      const nodePct = nodeScoreToPercent(avgNode);
-      let capexContrib = 0;
-      if (capexRows.length > 0) {
-        const avgCapex = capexRows.reduce((s, r) => s + Number(r.capex_pct), 0) / capexRows.length;
-        capexContrib = winsorize(avgCapex, -60, 60);
-      }
-      leading = Math.round((nodePct * 0.6 + capexContrib * 0.4) * 10) / 10;
-    }
-
-    let trailing: number | null = null;
-    if (bitRows.length > 0) {
-      trailing = Math.round(
-        (bitRows.reduce((s, r) => s + Number(r.bit_growth_pct), 0) / bitRows.length) * 10
-      ) / 10;
-    }
-
-    result[q] = { leading, trailing };
-  }
-
-  return result;
-}
+// Leading supply composite lives in lib/supply.ts (per-vendor winsorize, fixed
+// cohort with carry-forward). Leading = 60% node score (as %) + 40% capex_pct.
 
 function computeDemandByQuarter(signals: SigRow[]): Record<string, number | null> {
   const hyperscalers = signals.filter(r => r.type === 'hyperscaler');
@@ -165,7 +117,7 @@ function computeDemandIndexByQuarter(signals: SigRow[], quarters: string[]): Rec
 // Indexes the pre-computed leading supply value relative to Q2 2024.
 // Returns (value - Q2_2024_value) for each quarter, so Q2 2024 = 0.
 function computeSupplyIndexByQuarter(
-  supplyByQuarter: Record<string, { leading: number | null; trailing: number | null }>,
+  supplyByQuarter: Record<string, SupplyQuarter>,
   quarters: string[],
   base?: number
 ): Record<string, number | null> {
@@ -290,7 +242,8 @@ export async function GET(req: NextRequest) {
       // Forecast indexes
       const forecastSignals = ((forecastRows ?? []) as SigRow[]);
       const forecastQuarters = sortQuarters([...new Set(forecastSignals.map(r => r.quarter as string).filter(Boolean))]);
-      const forecastSupplyByQuarter = computeSupplyByQuarter(forecastSignals);
+      // Forecast quarters carry forward from actuals too (fixed cohort, decision #2).
+      const forecastSupplyByQuarter = computeSupplyByQuarter(forecastSignals, [...signals, ...forecastSignals]);
       const actualBase = supplyByQuarter['Q2 2024']?.leading;
       const forecastSupplyIndex = computeSupplyIndexByQuarter(forecastSupplyByQuarter, forecastQuarters, actualBase ?? undefined);
 
