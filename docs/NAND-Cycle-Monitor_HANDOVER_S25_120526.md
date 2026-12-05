@@ -1164,7 +1164,7 @@ hypothesis only. Also uses today's revised data, not point-in-time vintages.
 blended NAND contract guides: Q2'24 −17.5 vs +13–18; Q3'24 −10 vs +5–10; Q4'24 −12.5
 vs −3–8; Q1'25 −7.5 vs −10–15; Q3'25 17.5 vs +5–10 (wafer +8–13). Q2'25 12.5 is the
 *wafer* guide (+10–15); TrendForce gave no blended figure that quarter. Q4'25 7.5 matches.
-Q1–Q2 2026 not re-checked. A fix was proposed to the owner; see the S25 log.
+Q1–Q2 2026 not re-checked. **Fixed 2026-12-05 (owner chose "fix 5 rows"):** Q2'24 15.5, Q3'24 7.5, Q4'24 −5.5, Q1'25 −12.5, Q3'25 7.5; Q2'25 kept at 12.5 with its note relabelled as the wafer guide. Every note cites its source; verified by a separate SELECT. The backtest table's TF column predates this fix.
 
 **Meter rework (same session, owner-approved design).** `lib/gapSummary.ts`: `GapPoint`
 gains `peakGap`, `peakQuarter`, `narrowing`; `zoneFor(narrowing)`; piecewise strip position
@@ -1421,8 +1421,7 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 **New in Session 25:**
 
 - **Re-check the 10%/30% cut-offs each quarter** (one post-AI cycle of history).
-- **TrendForce `pricing` rows** disagree with published guides (see the S25 log). Pending
-  owner OK on the proposed fix. Q1–Q2 2026 rows not re-checked.
+- **TrendForce `pricing` Q1–Q2 2026 rows not re-checked** against press releases (2024–25 fixed in S25).
 
 **New in Session 24:**
 
