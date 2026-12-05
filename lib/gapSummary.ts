@@ -29,6 +29,14 @@ export interface GapFacts {
   isRecordNarrow: boolean;
   actThresholdGap: number;  // gap (pts) at which the meter enters "act"
   safeThresholdGap: number; // gap (pts) at which the meter enters "safe"
+  price: PricePoint | null; // latest TrendForce read at or before the latest actual
+}
+
+export interface PricePoint {
+  quarter: string;
+  qoq: number;      // NAND contract price, % change quarter on quarter
+  streak: number;   // consecutive quarters with the same direction, incl. this one
+  lag: number;      // quarters behind the latest actual (TrendForce typically 1)
 }
 
 export interface GapSummary {
@@ -72,6 +80,7 @@ export function buildGapFacts(
   demandByQuarter: Record<string, number | null>,
   latestActual: string,
   forecastMeta: Record<string, { confidence: number }>,
+  priceByQuarter: Record<string, number | null> = {},
 ): GapFacts | null {
   const gaps: Record<string, number> = {};
   for (const q of Object.keys(supplyByQuarter)) {
@@ -114,6 +123,7 @@ export function buildGapFacts(
   const actualGaps = actualQs.map(q => gaps[q]);
 
   return {
+    price: latestPrice(priceByQuarter, latestActual),
     prior: priorQ ? point(priorQ) : null,
     latest: point(latestActual)!,
     next: nextQ ? point(nextQ) : null,
@@ -123,6 +133,23 @@ export function buildGapFacts(
     actThresholdGap: r1(posToGap(33)),
     safeThresholdGap: r1(posToGap(66)),
   };
+}
+
+const ordinal = (n: number) => {
+  const words = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  return words[n] ?? `${n}th`;
+};
+
+function latestPrice(prices: Record<string, number | null>, latestActual: string): PricePoint | null {
+  const latestKey = quarterSortKey(latestActual);
+  const qs = sortQuarters(Object.keys(prices).filter(q => prices[q] != null && quarterSortKey(q) <= latestKey));
+  const q = qs.at(-1);
+  if (!q) return null;
+  const qoq = prices[q]!;
+  const sign = Math.sign(qoq);
+  let streak = 0;
+  for (let i = qs.length - 1; i >= 0 && quarterSortKey(qs[i]) === quarterSortKey(q) - streak && Math.sign(prices[qs[i]]!) === sign; i--) streak++;
+  return { quarter: q, qoq: r1(qoq), streak, lag: latestKey - quarterSortKey(q) };
 }
 
 export function rulesGapSummary(f: GapFacts): GapSummary {
@@ -184,7 +211,24 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
     }
   }
 
-  // ── 3. Next quarter projection + distance to "act" ──────────────────────
+  // ── 3. Price check (TrendForce): does pricing agree with the gap? ───────
+  const pr = f.price;
+  if (pr && pr.lag <= 2) {
+    const when = pr.lag > 0 ? `in ${pr.quarter} (latest TrendForce data)` : `in ${pr.quarter}`;
+    const run = pr.streak >= 2 ? `, the ${ordinal(pr.streak)} straight quarterly ${pr.qoq > 0 ? 'rise' : 'drop'}` : '';
+    const moved = `NAND contract prices ${pr.qoq > 0 ? 'rose' : 'fell'} ${Math.round(Math.abs(pr.qoq))}% ${when}${run}`;
+    let line: string;
+    if (Math.abs(pr.qoq) < 2) line = `Prices were roughly flat ${when}, so pricing neither confirms nor contradicts the gap.`;
+    else if (pr.qoq > 0) line = L.zone === 'act'
+      ? `Prices haven't turned yet: ${moved}. The narrow gap isn't showing up in pricing so far.`
+      : `Prices back this up: ${moved}.`;
+    else line = L.zone === 'safe'
+      ? `Prices disagree: ${moved}, despite the wide gap. Worth watching.`
+      : `Prices agree: ${moved}.`;
+    bullets.push(line);
+  }
+
+  // ── 4. Next quarter projection + distance to "act" ──────────────────────
   if (N) {
     const nChange = N.gap - L.gap;
     const nDir = Math.abs(nChange) <= 2 ? 'stay about the same' : nChange > 0 ? `widen to about ${pts(N.gap)}` : `narrow to about ${pts(N.gap)}`;

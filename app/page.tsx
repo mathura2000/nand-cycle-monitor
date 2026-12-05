@@ -494,7 +494,7 @@ export default function OverviewPage() {
     mergedSupplyForGap[row.quarter] = row.leadingSupply ?? row.supplyForecastMom ?? null;
     mergedDemandForGap[row.quarter] = row.demandYoY ?? row.demandForecastMom ?? null;
   }
-  const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {});
+  const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {}, data.tfPricingByQuarter ?? {});
   const latestTfPrice = data.latestTfPrice ?? null;
 
   // ── Sparkline series (per-quarter averages) ──────────────────────────────

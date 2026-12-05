@@ -1109,6 +1109,7 @@ false alarm before trusting act signals.
 ### Session 24b — 2026-12-05, gap summary card
 
 - New `lib/gapSummary.ts`: `buildGapFacts()` (prior / latest actual / next forecast, meter positions, record flags, act/safe thresholds in points) and `rulesGapSummary()` (state label, headline, up to 3 bullets).
+- Price-check bullet (owner asked, 4–5 bullets OK if plain English): latest TrendForce contract-price QoQ at or before the latest actual (usually one quarter behind, named in the text) with its streak; it says whether pricing agrees with the gap or contradicts it. Replay: Q1–Q2 2025 read act while prices were rising, which is more evidence for the false-alarm question.
 - `app/page.tsx`: `GapSummaryCard` at the top of the overview (headline, bullets with the forecast bullet greyed and confidence-worded, gap in points, change vs prior, zone-shaded meter with prior/latest/forecast markers). `GapBar` and the chart hover state were removed.
 - Live data (Q3 2026): "Demand pulls further ahead of supply, to the widest gap on record". Gap 87 pts (+11 vs Q2); Q4 2026 forecast ~79 pts, low confidence, 28 pts above act.
 
