@@ -1060,6 +1060,12 @@ $77B in Q3; at Q3 run-rate demand would be ~+115%. **Lesson: refresh forecast
 rows in the same sitting as flipping a quarter; they go stale at every earnings
 round.** Demand placeholders now carry forward at read time (commit `b145dd6`,
 same rule as supply), so Q1 2027 shows ~+93%. Meter: safe for Q4 2026 and Q1 2027.
+Vendor Q4 2026 rows refreshed too (owner-approved): MU 85 → 113.4 (FQ1 FY27 guide
+~$11.5B net vs $5.389B; becomes actual ~Dec 17), SSNLF 32 → 49.2 (FY26 plan 84.4T −
+9M 56.9T = 27.5T vs Q4 2025 ~18.4T, base derived from stored YoY rates). HXSCL and
+SNDK stay null/carried (no 2026 figure on SK hynix's call; Kioxia H2 lands May
+2027), basis notes appended. MU clips at +60 either way, so supply Q4 moves only
+14.7 → 16.4. Q4 cone stays wide because confidence is the min across rows (0.35).
 Commentary refreshed for Q3 2024, Q4 2024, Q4 2025, Q1–Q3 2026 and both
 forecast quarters (16 config rows, verified). Review file: project files
 `narratives/commentary-refresh-layer-2026-12-05.md`. Open: the meter reads act
