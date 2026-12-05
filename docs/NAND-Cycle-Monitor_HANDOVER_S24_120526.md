@@ -859,6 +859,10 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **Provenance column (#4) not added yet** | With read-time carry, the column's main job (auditing carried values) is done by the API breakdown + rule F. Labelling the other four source classes is still useful but needs a per-cell classification pass the owner should see first. Deferred, not dropped. |
 | **`fill-capex.ts` will NOT flip `is_forecast` per row** (reverses a v17 backlog item) | Flipping one hyperscaler at a time breaks "flip all 8 together", which is what keeps rule D quiet and makes the trigger create the next placeholders once. The script's period table also stops at Q1 2026, so it can't fill current quarters anyway. |
 | **HXSCL calendar entries key to the DART filing date** | The earnings call carries no capex figure. |
+| **The safe/act meter reads the Momentum gap (demand YoY − leading supply) in every view; Momentum is the default view** (PR #23) | The Absorption gap compares a supply *rate* with a cumulative demand *level*, so it widens whenever demand grows and the meter could never say "act". Supersedes v17a's "never revert to YoY% on the gap view": the owner reads shapes, not absolute values. With the switch Q3 2026 reads Balanced and projected Q4 2026 reads act (low confidence 0.35). |
+| **Keep two forecast quarters on the chart; the second is speculative** | Owner wants a two-quarter view with a widening cone. Unsourced placeholders now default to 0.25 confidence (was 0.5) so Q1 2027's cone is wider than Q4's. Carried-forward supply is acceptable there. |
+| **Whole-company capex stays as the direction signal** | Pure NAND capex is ideal but rarely disclosed; the owner wants direction ("is supply growing") over precision. |
+| **Commentary rewritten for 7 actual quarters + Q3 2026 actual + Q4 2026 / Q1 2027 forecasts** (config SIGNAL* rows, owner-approved) | Several said inventory fell when it rose; Q1–Q2 2026 claimed new nodes the layer-count data contradicts; Q2 2026 quoted pre-C1 gap numbers. Review file: project files `narratives/commentary-rewrites-2026-12-05.md`. Stale Q3 2026 SIGNAL_FORECAST* rows were left in place (unused now Q3 is actual; deleting them triggered a Supabase confirmation that never surfaced). |
 
 ### Session 23 decisions — #1–#4 BUILT IN S24; #5–#12 STILL PROPOSED
 
@@ -908,6 +912,17 @@ before this was measured. Measure it first next time.
 **S24: reproduce the baseline before comparing against it.** `compare-supply.ts
 --ref=HEAD` reproduced all 11 snapshot rows exactly before the new code was run.
 Without that, any difference could have been the harness.
+
+**S24: a local dev server runs whatever branch its folder is on.** The owner's launcher
+(`Launch Local Apps.command`) starts `npm run dev` in `~/nand-cycle-monitor` without
+touching git, so port 4000 kept serving the stale branch after a merge. The launcher now
+prints a "Code versions" line per repo (branch, commits behind origin/main); it never
+pulls on its own. Check `localhost:4000/api/sheets?action=data` for
+`supplyByQuarter[q].vendors` to confirm a server is on post-C1 code.
+
+**S24: Supabase execute_sql can stall on a hidden confirmation.** A statement containing
+DELETE timed out waiting for an approval the owner never saw. Keep writes as plain
+upserts where possible and run deletes separately.
 
 **S24: DART is not reachable from every environment.** The cloud shell proxy refused
 it; the Chrome extension was offline; the desktop built-in browser worked. Try the
@@ -1269,7 +1284,7 @@ Merging deploys (Vercel auto-deploys `main`). After merge: freeze a new
 against C1, not v21. Then do the config-narrative pass the rebase row called for
 (absolute figures in `config` SIGNAL rows and the write-up are now stale).
 
-### Gate 3 — C2, new signals (only after the scale question below)
+### Gate 3 — C2, new signals (scale question ANSWERED in S24: meter now on the Momentum gap)
 
 **New precondition from S24: decide the scale question first.** Gap = supply index −
 demand index, and demand moves ~6× more than supply, so the gap's turning points are
@@ -1292,6 +1307,13 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 ## 6. Open questions / known issues
 
 **New in Session 24:**
+
+- **Supply leg accuracy is now the main weakness.** 60% of it is the 1–5 node ordinal,
+  pinned at 5 for every vendor while layer-count growth is 0. Owner agreed C2 #5
+  (layer-count YoY) is next. Whole-company capex for SK Hynix/Samsung is mostly
+  HBM/DRAM; accepted for direction.
+- **Q1 2027 needs forecast rows** from management guidance (Q4 calls, late Jan–Feb 2027)
+  for the second forecast quarter to show demand.
 
 - **Scale: should supply and demand be normalised before differencing?** Without it
   no supply-side change moves the gap. Blocks C2's value, not its correctness.
