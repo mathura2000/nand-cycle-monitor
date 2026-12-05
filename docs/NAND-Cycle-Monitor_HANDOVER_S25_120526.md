@@ -870,6 +870,7 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **The tool measures fundamentals only. Share price and market perception are out of scope; "safe" says nothing about the stock.** | The backtest showed the gap lags SNDK's price, and the owner wants a fundamentals gauge, not a trading signal. |
 | **Meter = % the Momentum gap sits below its trailing 1-year high (this quarter + 3 before, actuals and forecasts). Safe ≤10%, monitor 10–30%, act >30%. A gap ≤0 reads act.** | It answers "is supply catching up?" directly. The zones are fixed, so they no longer move when a new record arrives. A 1-year lookback was chosen over 2 because 2 years kept Q1 2025 pinned to the mid-2024 peak. |
 | **Cut-offs are judgment calls; re-check each quarter** (owner: "only time will tell") | There is only one post-AI cycle of history (10 quarters). |
+| **User-facing wording says "take action", never "act"** (owner, 2026-12-05) | "Act" read confusingly. The internal zone key stays `act` in code (`Zone`, `ZONE_COLOR`, `ACT_MIN_NARROWING`); only the text on screen changed. Stored commentary had no "act" wording, so the DB was not touched. |
 | **No 2017–2023 backfill** | The owner's view is that AI changed memory demand and cycles, so pre-AI history doesn't apply. |
 
 ### Session 24 decisions (owner-approved 2026-12-05)
@@ -1170,7 +1171,7 @@ Q1–Q2 2026 not re-checked. **Fixed 2026-12-05 (owner chose "fix 5 rows"):** Q2
 gains `peakGap`, `peakQuarter`, `narrowing`; `zoneFor(narrowing)`; piecewise strip position
 (0% → 95, 10% → 66, 30% → 33, 60%+ → 5) so the card's 33/66 shading still lines up.
 Labels: "Gap holding or widening · safe" / "Gap narrowing · monitor" / "Gap narrowing
-fast · act". Headlines and the forecast bullet now speak in "% below its 1-year high".
+fast · take action". Headlines and the forecast bullet now speak in "% below its 1-year high".
 `app/page.tsx`: strip end labels, a "x% below 1-yr high" line under the gap number, and the
 marker tooltip. Replay: Q2'24 safe, Q3'24–Q1'25 act (−43/−43/−57%), Q2'25 monitor (−27%),
 Q3'25–Q3'26 safe, Q4'26f safe (−9%), Q1'27f monitor (−13%). Before/after card

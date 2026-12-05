@@ -30,7 +30,7 @@ export interface GapFacts {
   firstQuarter: string;     // first quarter with a gap reading
   isRecordWide: boolean;    // latest actual gap is the widest actual on record
   isRecordNarrow: boolean;
-  actThresholdGap: number;  // gap (pts) below which the latest quarter would read "act"
+  actThresholdGap: number;  // gap (pts) below which the latest quarter would read "take action"
   safeThresholdGap: number; // gap (pts) above which the latest quarter would read "safe"
   price: PricePoint | null; // latest TrendForce read at or before the latest actual
 }
@@ -82,7 +82,7 @@ function positionFor(narrowing: number): number {
 export const ZONE_LABEL: Record<Zone, string> = {
   safe: 'Gap holding or widening · safe',
   monitor: 'Gap narrowing · monitor',
-  act: 'Gap narrowing fast · act',
+  act: 'Gap narrowing fast · take action',
 };
 
 export function confidenceWord(c: number | null): string {
@@ -201,7 +201,7 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
       : narrowing ? `Supply is starting to catch up: the gap is ${below}`
       : `Gap is ${below}`;
   } else {
-    // "act" means the gap has shrunk a lot from its recent high, not that supply has overtaken demand.
+    // "take action" means the gap has shrunk a lot from its recent high, not that supply has overtaken demand.
     headline = f.isRecordNarrow ? `Supply is closing in: the gap is ${below} and the narrowest on record`
       : widening ? 'Gap has narrowed sharply from its high, though starting to reopen'
       : `Supply is closing in on demand: the gap is ${below}`;
@@ -257,20 +257,20 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
     bullets.push(line);
   }
 
-  // ── 4. Next quarter projection + distance to "act" ──────────────────────
+  // ── 4. Next quarter projection + distance to "take action"────────────────────
   if (N) {
     const nChange = N.gap - L.gap;
     const nDir = Math.abs(nChange) <= 2 ? 'stay about the same' : nChange > 0 ? `widen to about ${pts(N.gap)}` : `narrow to about ${pts(N.gap)}`;
     const conf = confidenceWord(N.confidence);
     const tail = N.zone === 'act'
-      ? `That would be ${Math.round(N.narrowing)}% below its 1-year high, in the act zone.`
+      ? `That would be ${Math.round(N.narrowing)}% below its 1-year high, in the take-action zone.`
       : N.narrowing === 0 ? 'That would be a new 1-year high.'
-      : `That would be ${Math.round(N.narrowing)}% below its 1-year high (${N.peakQuarter}); act starts at ${ACT_MIN_NARROWING}%.`;
+      : `That would be ${Math.round(N.narrowing)}% below its 1-year high (${N.peakQuarter}); take action starts at ${ACT_MIN_NARROWING}%.`;
     bullets.push(
       `${N.quarter} forecast (${conf}): the gap would ${nDir} (demand ${pct(N.demand)}, supply ${pct(N.supply)}). ${tail}`,
     );
   } else {
-    if (L.zone !== 'act') bullets.push(`There's no forecast for next quarter yet. The meter reads act if the gap falls below about ${pts(f.actThresholdGap)}, ${ACT_MIN_NARROWING}% under its 1-year high of ${pts(L.peakGap)}.`);
+    if (L.zone !== 'act') bullets.push(`There's no forecast for next quarter yet. The meter reads take action if the gap falls below about ${pts(f.actThresholdGap)}, ${ACT_MIN_NARROWING}% under its 1-year high of ${pts(L.peakGap)}.`);
   }
 
   return { stateLabel: ZONE_LABEL[L.zone], headline, bullets, zone: L.zone };

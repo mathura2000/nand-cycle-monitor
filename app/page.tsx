@@ -293,7 +293,7 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: '#6a6050', letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 6 }}>
-            <span>◀ Narrowed &gt;30% · act</span><span>10–30% · monitor</span><span>Holding or widening · safe ▶</span>
+            <span>◀ Narrowed &gt;30% · take action</span><span>10–30% · monitor</span><span>Holding or widening · safe ▶</span>
           </div>
           <div style={{ position: 'relative', height: 14 }}>
             <div style={{ position: 'absolute', inset: '5px 0', display: 'flex', borderRadius: 2, overflow: 'hidden' }}>
@@ -487,10 +487,10 @@ export default function OverviewPage() {
   });
 
   // Merged supply/demand for gap bar — includes both actuals and forecast
-  // The safe/act meter reads the Momentum gap (demand YoY% minus leading supply,
+  // The safe/take-action meter reads the Momentum gap (demand YoY% minus leading supply,
   // both growth rates) in every view. The Absorption view compares a supply
   // growth rate with a cumulative demand level, which widens whenever demand grows
-  // at all, so it can never signal "act" while spending is still rising.
+  // at all, so it can never signal "take action" while spending is still rising.
   const mergedSupplyForGap: Record<string, number | null> = {};
   const mergedDemandForGap: Record<string, number | null> = {};
   for (const row of chartData) {
