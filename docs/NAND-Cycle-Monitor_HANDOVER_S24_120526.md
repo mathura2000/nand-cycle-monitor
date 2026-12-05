@@ -868,6 +868,7 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **Node leg = layer-count YoY (C2 #5), ordinal kept only as fallback** (owner: "let's do now", then "Yes, write and ship") | The 1–5 ordinal is inverted against measured layer growth. Layer YoY = count(q)/count(q−4) − 1, from the S23 transition dates (MU 232→276 Q4 2024; SSNLF 236→286 Q3 2024; HXSCL 238→321 Q4 2024; SNDK 162→218 Q3 2024). Cohort average reproduces the `node_layer_count` methodology series exactly (0, 7.1, 25.0, 27.4, 27.4, 13.5, then 0). New columns are additive; `node_transition_score` untouched. |
 | **Whole-company capex stays as the direction signal** | Pure NAND capex is ideal but rarely disclosed; the owner wants direction ("is supply growing") over precision. |
 | **Commentary rewritten for 7 actual quarters + Q3 2026 actual + Q4 2026 / Q1 2027 forecasts** (config SIGNAL* rows, owner-approved) | Several said inventory fell when it rose; Q1–Q2 2026 claimed new nodes the layer-count data contradicts; Q2 2026 quoted pre-C1 gap numbers. Review file: project files `narratives/commentary-rewrites-2026-12-05.md`. Stale Q3 2026 SIGNAL_FORECAST* rows were left in place (unused now Q3 is actual; deleting them triggered a Supabase confirmation that never surfaced). |
+| **Gap summary ("halo") card at the top of the overview, text written by rules, not stored** (owner-approved 2026-12-05) | Stored commentary goes stale whenever a figure changes; rule text is recomputed from the same Momentum-gap numbers as the meter on every load. Window = prior actual, latest actual (anchor, = MAX MU actual quarter), next quarter only if it is a forecast. Q1 2027 deliberately excluded (speculative). The card absorbs the old gap bar, so there is one meter; the bar's hover-to-inspect-a-quarter was dropped. Owner is open to an LLM writer later (as for the Athena finance comments): `buildGapFacts()` in `lib/gapSummary.ts` is the seam. |
 
 ### Session 23 decisions — #1–#4 BUILT IN S24; #5–#12 STILL PROPOSED
 
@@ -1105,6 +1106,12 @@ false alarm before trusting act signals.
   disagreement is Q2 → Q3 2026 (baseline flat at the ceiling, C1 +3.2), as S23
   predicted.
 
+### Session 24b — 2026-12-05, gap summary card
+
+- New `lib/gapSummary.ts`: `buildGapFacts()` (prior / latest actual / next forecast, meter positions, record flags, act/safe thresholds in points) and `rulesGapSummary()` (state label, headline, up to 3 bullets).
+- `app/page.tsx`: `GapSummaryCard` at the top of the overview (headline, bullets with the forecast bullet greyed and confidence-worded, gap in points, change vs prior, zone-shaded meter with prior/latest/forecast markers). `GapBar` and the chart hover state were removed.
+- Live data (Q3 2026): "Demand pulls further ahead of supply, to the widest gap on record". Gap 87 pts (+11 vs Q2); Q4 2026 forecast ~79 pts, low confidence, 28 pts above act.
+
 ### Session 23 — 2026-11-07 (third session that day), signal redesign
 
 Scope: analysis and decisions only, no application code. Worked all seven items in
@@ -1341,6 +1348,8 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 
 **New in Session 24:**
 
+- **Gap card amplifies the meter.** The card's state label and "act" headline come straight from the meter's min–max zones (thresholds move as new extremes arrive; today act < ~51 pts, safe > ~70 pts). Run the 2024–25 false-"act" test before trusting a red card. Replaying the rules on history labels Q3 2024, Q1 2025 and Q2 2025 as act.
+- **LLM-written card text** (optional): pass `GapFacts` to Claude through an API route, with the rules text as fallback. Needs an API key in Vercel and caching per quarter.
 - **Supply leg accuracy is now the main weakness.** 60% of it is the 1–5 node ordinal,
   pinned at 5 for every vendor while layer-count growth is 0. Owner agreed C2 #5
   (layer-count YoY) is next. Whole-company capex for SK Hynix/Samsung is mostly
