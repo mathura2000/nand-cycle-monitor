@@ -1446,12 +1446,14 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 
 **New in Session 25b (data QA; full scorecard in project files `qa/data-qa-scorecard-2026-12-05.md`):**
 
-- **Commentary quotes the pre-fix TrendForce prices** in Q2 2024, Q3 2024 and Q1 2025, in both
-  views (6 `config` rows): "glut intact" (now +15.5), "TrendForce −10%" (now +7.5),
-  "declines ease −7.5%" (now −12.5). Rewrite needs owner OK.
+- **FIXED (owner OK, 2026-12-05): commentary quoted the pre-fix TrendForce prices** in Q2 2024,
+  Q3 2024 and Q1 2025, in both views (6 `config` rows): "glut intact" (now +15.5), "TrendForce
+  −10%" (now +7.5), "declines ease −7.5%" (now −12.5). Those clauses are rewritten; verified by SELECT.
 - **Forecast demand YoY uses a different formula from actual quarters.** Actual = mean of the
   four `capex_pct`; forecast = `forecastDemandIndex / demandIndex(q−4) − 1` (app/page.tsx).
-  Q4 2026: 92.2 vs 94.9 on the same rows. Unify before trusting forecast meter zones.
+  Q4 2026: 92.2 vs 94.9 on the same rows. **FIXED in PR #28:** API `forecastDemandYoY` (mean basis)
+  feeds the meter and the Momentum chart. Q4 2026 now reads 75.8 pts, 12.9% below the high → **monitor**.
+  `forecastMeta[q].carriedCapex` names the carried vendors, and the card says so (Q4: SK Hynix, SanDisk).
 - **Q4 2026 forecast is 9.8% below the 1-year high, 0.2 pts inside "safe".** The demand seam
   (→12.9%) or SanDisk's carry (→ up to 17%) each flip it to monitor.
 - **SanDisk capex −5.5 is carried into Q4 2026 / Q1 2027**, but Kioxia+SanDisk's FY2026 plan
