@@ -876,6 +876,7 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **Cut-offs are judgment calls; re-check each quarter** (owner: "only time will tell") | There is only one post-AI cycle of history (10 quarters). |
 | **User-facing wording says "take action", never "act"** (owner, 2026-12-05) | "Act" read confusingly. The internal zone key stays `act` in code (`Zone`, `ZONE_COLOR`, `ACT_MIN_NARROWING`); only the text on screen changed. Stored commentary had no "act" wording, so the DB was not touched. |
 | **No 2017–2023 backfill** | The owner's view is that AI changed memory demand and cycles, so pre-AI history doesn't apply. |
+| **NAND tool sales (Lam + AMAT + TEL) are commentary only: one gap-card bullet and a tooltip line. They are NOT in the supply line or meter** (owner, 2026-12-05, S25c) | Formula A (50% layer YoY + 50% tool-sales trailing-4Q YoY lagged 2q) was backtested 2021–26 against TrendForce prices: the gap then ran *against* prices (−0.66 at a 1q lead vs +0.40 for the current line) and read narrowest in Q4 2025, just before the +57.5% Q1 2026 price spike. The tool→wafer lag can't be calibrated from prices (tool buying follows high prices). Data in `equipment_spend`; working in project files `lam-test/`. |
 
 ### Session 24 decisions (owner-approved 2026-12-05)
 
@@ -1137,6 +1138,19 @@ false alarm before trusting act signals.
 - Supply index alone: direction agrees 8 of 9 quarters with the baseline; the
   disagreement is Q2 → Q3 2026 (baseline flat at the ceiling, C1 +3.2), as S23
   predicted.
+
+### Session 25c — 2026-12-05, NAND tool sales as commentary
+
+New table `equipment_spend` (vendor, quarter, nand_musd; public read): Lam systems revenue ×
+NAND share (Q1 2021–Q3 2026), AMAT Semi Systems × Flash share (fiscal quarter ends ~1 month
+after the calendar quarter; 2025 recast for 200mm), TEL non-volatile-memory new-equipment
+sales (Q2 2024–Q3 2026, ¥ at a constant ¥150/$). `/api/sheets` adds `equipmentByQuarter`
+(total $M + like-for-like YoY vs the same quarter a year earlier). `lib/gapSummary.ts`
+`equipmentRule` speaks only at ≥+50% YoY ("Supply warning…") or ≤−25% ("Supply easing…");
+the chart tooltip shows "NAND tool sales $X, ±Y% YoY" on actual quarters. Q3 2026: $2.7B,
++100% YoY (trailing-4Q only +14%). Correction to an earlier claim: Q3 2026 is the highest
+combined spend since 2022, not a record; 2021 was higher. Lam alone is at a record. Refresh:
+add the three vendors' rows when flipping a quarter (Lam/AMAT 8-K + call, TEL quarterly deck).
 
 ### Session 25b — 2026-12-05, data and signal QA (read only)
 

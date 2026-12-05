@@ -34,6 +34,7 @@ interface ApiData {
   storageByQuarter: Record<string, number | null>;
   urgencyByQuarter: Record<string, number | null>;
   tfPricingByQuarter: Record<string, number | null>;
+  equipmentByQuarter?: Record<string, { totalMusd: number; vendors: string[]; yoyPct: number | null }>;
   latestTfPrice: number | null;
   narratives: Record<string, string>;
   narrativesMom: Record<string, string>;
@@ -128,6 +129,7 @@ interface ChartTooltipProps {
   narrativesForecastMom: Record<string, string>;
   chartView: 'gap' | 'mom';
   forecastMeta: Record<string, { confidence: number; basis: string }>;
+  equipment: Record<string, { totalMusd: number; yoyPct: number | null }>;
 }
 
 
@@ -150,7 +152,7 @@ function renderBulletText(text: string): React.ReactNode {
   });
 }
 
-function ChartTooltip({ active, payload, label, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, chartView, forecastMeta }: ChartTooltipProps) {
+function ChartTooltip({ active, payload, label, narratives, narrativesMom, narrativesForecast, narrativesForecastMom, chartView, forecastMeta, equipment }: ChartTooltipProps) {
   if (!active || !payload?.length || !label) return null;
   const forecast = forecastMeta[label];
   const forecastNarrative = chartView === 'mom'
@@ -177,6 +179,16 @@ function ChartTooltip({ active, payload, label, narratives, narrativesMom, narra
           ))}
         </div>
       )}
+      {!forecast && equipment[label] && (() => {
+        const e = equipment[label];
+        const usd = e.totalMusd >= 1000 ? `$${(e.totalMusd / 1000).toFixed(1)}B` : `$${Math.round(e.totalMusd)}M`;
+        const yoy = e.yoyPct == null ? '' : `, ${e.yoyPct >= 0 ? '+' : '\u2212'}${Math.round(Math.abs(e.yoyPct))}% YoY`;
+        return (
+          <div style={{ fontSize: 10, color: '#6a6050', marginBottom: 6 }}>
+            NAND tool sales {usd}{yoy}
+          </div>
+        );
+      })()}
       {!forecast && (
         <a
           href={`/signals?quarter=${label.replace(' ', '+')}&tab=supply`}
@@ -526,7 +538,7 @@ export default function OverviewPage() {
     mergedSupplyForGap[row.quarter] = row.leadingSupply ?? row.supplyForecastMom ?? null;
     mergedDemandForGap[row.quarter] = row.demandYoY ?? row.demandForecastMom ?? null;
   }
-  const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {}, data.tfPricingByQuarter ?? {});
+  const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {}, data.tfPricingByQuarter ?? {}, data.equipmentByQuarter ?? {});
   const latestTfPrice = data.latestTfPrice ?? null;
 
   // ── Sparkline series (per-quarter averages) ──────────────────────────────
@@ -777,7 +789,7 @@ export default function OverviewPage() {
                   />
                 )}
                 <Tooltip
-                  content={<ChartTooltip narratives={data.narratives ?? {}} narrativesMom={data.narrativesMom ?? {}} narrativesForecast={data.narrativesForecast ?? {}} narrativesForecastMom={data.narrativesForecastMom ?? {}} chartView={chartView} forecastMeta={data.forecastMeta ?? {}} />}
+                  content={<ChartTooltip narratives={data.narratives ?? {}} narrativesMom={data.narrativesMom ?? {}} narrativesForecast={data.narrativesForecast ?? {}} narrativesForecastMom={data.narrativesForecastMom ?? {}} chartView={chartView} forecastMeta={data.forecastMeta ?? {}} equipment={data.equipmentByQuarter ?? {}} />}
                   wrapperStyle={{ pointerEvents: 'auto' }}
                 />
                 {/* Current-quarter marker — context only, subordinate to the gap scrubber below */}
