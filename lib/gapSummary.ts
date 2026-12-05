@@ -214,11 +214,11 @@ export function rulesGapSummary(f: GapFacts): GapSummary {
   // ── 3. Price check (TrendForce): does pricing agree with the gap? ───────
   const pr = f.price;
   if (pr && pr.lag <= 2) {
-    const when = pr.lag > 0 ? `in ${pr.quarter} (latest TrendForce data)` : `in ${pr.quarter}`;
+    const when = pr.lag > 0 ? `in ${pr.quarter} (latest available; some TrendForce figures are estimates)` : `in ${pr.quarter}`;
     const run = pr.streak >= 2 ? `, the ${ordinal(pr.streak)} straight quarterly ${pr.qoq > 0 ? 'rise' : 'drop'}` : '';
-    const moved = `NAND contract prices ${pr.qoq > 0 ? 'rose' : 'fell'} ${Math.round(Math.abs(pr.qoq))}% ${when}${run}`;
+    const moved = `TrendForce has NAND contract prices ${pr.qoq > 0 ? 'up' : 'down'} ${Math.round(Math.abs(pr.qoq))}% ${when}${run}`;
     let line: string;
-    if (Math.abs(pr.qoq) < 2) line = `Prices were roughly flat ${when}, so pricing neither confirms nor contradicts the gap.`;
+    if (Math.abs(pr.qoq) < 2) line = `TrendForce has contract prices roughly flat ${when}, so pricing neither confirms nor contradicts the gap.`;
     else if (pr.qoq > 0) line = L.zone === 'act'
       ? `Prices haven't turned yet: ${moved}. The narrow gap isn't showing up in pricing so far.`
       : `Prices back this up: ${moved}.`;
