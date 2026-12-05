@@ -241,7 +241,7 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
   const marker = (p: GapPoint, kind: 'prior' | 'latest' | 'next') => {
     const size = kind === 'latest' ? 12 : 9;
     return (
-      <div key={kind} title={`${p.quarter}: ${Math.round(p.gap)} pts${p.isForecast ? ' (forecast)' : ''}`}
+      <div key={kind} title={`${p.quarter}: ${Math.round(p.gap)} pts, ${p.narrowing > 0 ? `${Math.round(p.narrowing)}% below 1-yr high (${p.peakQuarter})` : 'at its 1-yr high'}${p.isForecast ? ' (forecast)' : ''}`}
         style={{
           position: 'absolute', left: `${p.position}%`, top: '50%', width: size, height: size,
           transform: 'translate(-50%, -50%)', borderRadius: '50%',
@@ -287,10 +287,13 @@ function GapSummaryCard({ facts }: { facts: GapFacts }) {
               {change >= 0 ? '+' : '−'}{Math.abs(Math.round(change))} vs {prior.quarter}
             </div>
           )}
+          <div style={{ fontSize: 10, color: '#7a6e58' }}>
+            {latest.narrowing > 0 ? `${Math.round(latest.narrowing)}% below 1-yr high` : 'At its 1-yr high'}
+          </div>
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: '#6a6050', letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 6 }}>
-            <span>◀ Gap closed · act</span><span>monitor</span><span>Gap wide · safe ▶</span>
+            <span>◀ Narrowed &gt;30% · act</span><span>10–30% · monitor</span><span>Holding or widening · safe ▶</span>
           </div>
           <div style={{ position: 'relative', height: 14 }}>
             <div style={{ position: 'absolute', inset: '5px 0', display: 'flex', borderRadius: 2, overflow: 'hidden' }}>

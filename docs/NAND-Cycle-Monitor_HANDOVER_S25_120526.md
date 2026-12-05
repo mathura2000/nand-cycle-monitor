@@ -4,8 +4,10 @@
 "act" calls were half false alarms, and its bigger miss was reading "safe" in Q1–Q2 2026
 right before SNDK fell 57% and 54%.** The moving min/max zones were not the cause: a
 real-time replay gives identical calls. Fixed thresholds never fire, because the gap never
-went below 34 pts. The share price led the gap. Full table in Session 25 below. No code or
-DB change. The owner has not yet decided what the meter should become.
+went below 34 pts. The share price led the gap. Full table in Session 25 below.
+**Owner's decision: the tool tracks fundamentals only, not share price.** The meter now shows
+how far the Momentum gap has narrowed from its 1-year high (safe ≤10%, monitor 10–30%,
+act >30%). See S25 decisions.
 
 **Session 24 summary:** Session 24 **closed out Q3 2026 (Gate 1)
 and built C1 (Gate 2)**. SK Hynix's 분기보고서 landed on DART on **2026-11-16**; Q3 2026
@@ -861,6 +863,15 @@ gap turning point. Chart: `docs/c1-vs-baseline.png`.
 | **Ingest permanently local-only** | Platform-level IP block by transcript providers, not a rate limit. | v13 |
 | **Supabase keep-alive cron, hourly, in `athena-love-splash`** | Daily wasn't enough; this project gets essentially zero organic traffic. Settled — do not re-raise. | v19 |
 
+### Session 25 decisions (owner-approved 2026-12-05)
+
+| Decision | Why |
+|---|---|
+| **The tool measures fundamentals only. Share price and market perception are out of scope; "safe" says nothing about the stock.** | The backtest showed the gap lags SNDK's price, and the owner wants a fundamentals gauge, not a trading signal. |
+| **Meter = % the Momentum gap sits below its trailing 1-year high (this quarter + 3 before, actuals and forecasts). Safe ≤10%, monitor 10–30%, act >30%. A gap ≤0 reads act.** | It answers "is supply catching up?" directly. The zones are fixed, so they no longer move when a new record arrives. A 1-year lookback was chosen over 2 because 2 years kept Q1 2025 pinned to the mid-2024 peak. |
+| **Cut-offs are judgment calls; re-check each quarter** (owner: "only time will tell") | There is only one post-AI cycle of history (10 quarters). |
+| **No 2017–2023 backfill** | The owner's view is that AI changed memory demand and cycles, so pre-AI history doesn't apply. |
+
 ### Session 24 decisions (owner-approved 2026-12-05)
 
 | Decision | Why |
@@ -1149,9 +1160,22 @@ demand eases): Q4'24 and Q2'25, 0.5 right. Contrarian hypothesis (act if gap ≥
 Q1'26, Q2'26, 2 right and 1 mixed, and it caught the top. n = 8 from one cycle, so this is a
 hypothesis only. Also uses today's revised data, not point-in-time vintages.
 
-**Data issue:** DB TrendForce Q2 2024 = −17.5%, but TrendForce's published 2Q24 NAND
-contract guide was +13–18% (StorageNewsletter 2024-04-11). Probable sign error. Check the
-other 2024 rows too. Not fixed (needs owner OK).
+**Data issue:** the `pricing` table disagrees with TrendForce's published start-of-quarter
+blended NAND contract guides: Q2'24 −17.5 vs +13–18; Q3'24 −10 vs +5–10; Q4'24 −12.5
+vs −3–8; Q1'25 −7.5 vs −10–15; Q3'25 17.5 vs +5–10 (wafer +8–13). Q2'25 12.5 is the
+*wafer* guide (+10–15); TrendForce gave no blended figure that quarter. Q4'25 7.5 matches.
+Q1–Q2 2026 not re-checked. A fix was proposed to the owner; see the S25 log.
+
+**Meter rework (same session, owner-approved design).** `lib/gapSummary.ts`: `GapPoint`
+gains `peakGap`, `peakQuarter`, `narrowing`; `zoneFor(narrowing)`; piecewise strip position
+(0% → 95, 10% → 66, 30% → 33, 60%+ → 5) so the card's 33/66 shading still lines up.
+Labels: "Gap holding or widening · safe" / "Gap narrowing · monitor" / "Gap narrowing
+fast · act". Headlines and the forecast bullet now speak in "% below its 1-year high".
+`app/page.tsx`: strip end labels, a "x% below 1-yr high" line under the gap number, and the
+marker tooltip. Replay: Q2'24 safe, Q3'24–Q1'25 act (−43/−43/−57%), Q2'25 monitor (−27%),
+Q3'25–Q3'26 safe, Q4'26f safe (−9%), Q1'27f monitor (−13%). Before/after card
+screenshots are in project files `meter-test/`. Known quirk: when the prior quarter was also
+at its own 1-year high, its marker sits under the latest dot.
 
 ### Session 24b — 2026-12-05, gap summary card
 
@@ -1396,16 +1420,9 @@ reference line. Freeze a new `signal_snapshot` label before changing anything.
 
 **New in Session 25:**
 
-- **What is the meter for?** As a fundamentals gauge it works. As an SNDK sell timer it
-  points the wrong way in the one cycle we have (safe at the June 2026 top, act at the
-  April 2025 bottom). Owner to decide: relabel the meter and card, or build a separate
-  sell rule.
-- **Backfill 2017–2023** (2018 peak, 2022 bust) to test the contrarian "gap at cycle high
-  and rolling over" rule on more than one cycle. Demand (hyperscaler capex) comes from EDGAR.
-  Supply needs vendor capex plus layer-count transition dates.
-- **Card today reads "safe" at a record gap while SNDK is ~68% off its June high.**
-  The wording may mislead until the question above is settled.
-- **TrendForce Q2 2024 sign** (see the S25 log). Fix after an owner check.
+- **Re-check the 10%/30% cut-offs each quarter** (one post-AI cycle of history).
+- **TrendForce `pricing` rows** disagree with published guides (see the S25 log). Pending
+  owner OK on the proposed fix. Q1–Q2 2026 rows not re-checked.
 
 **New in Session 24:**
 
