@@ -55,28 +55,43 @@ function avg(rows: SignalRow[], field: keyof SignalRow): number {
   return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
 }
 
-// Build sparkline SVG polyline points from an array of values
-function sparkPoints(values: number[]): string {
-  if (values.length === 0) return '40,9 40,9';
-  if (values.length === 1) return `0,9 80,9`;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+// Build sparkline SVG polyline segments from an array of values. A null is a
+// quarter with no data: it breaks the line instead of plotting as 0.
+function sparkSegments(values: (number | null)[]): string[] {
+  const nums = values.filter((v): v is number => v !== null);
+  if (nums.length === 0) return ['40,9 40,9'];
+  if (values.length === 1) return ['0,9 80,9'];
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
   const range = max - min || 1;
-  return values.map((v, i) => {
+  const segs: string[] = [];
+  let cur: string[] = [];
+  values.forEach((v, i) => {
+    if (v === null) {
+      if (cur.length) segs.push(cur.join(' '));
+      cur = [];
+      return;
+    }
     const x = (i / (values.length - 1)) * 80;
     const y = 3 + (1 - (v - min) / range) * 12;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
+    cur.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  });
+  if (cur.length) segs.push(cur.join(' '));
+  return segs;
 }
 
-function lastPoint(values: number[]): [number, number] {
-  if (values.length === 0) return [40, 9];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+// The dot sits on the last quarter that has data.
+function lastPoint(values: (number | null)[]): [number, number] {
+  const nums = values.filter((v): v is number => v !== null);
+  if (nums.length === 0) return [40, 9];
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
   const range = max - min || 1;
-  const last = values[values.length - 1];
-  const y = 3 + (1 - (last - min) / range) * 12;
-  return [80, y];
+  let i = values.length - 1;
+  while (values[i] === null) i--;
+  const x = values.length > 1 ? (i / (values.length - 1)) * 80 : 80;
+  const y = 3 + (1 - (values[i]! - min) / range) * 12;
+  return [x, y];
 }
 
 // ── Supply signal thresholds ───────────────────────────────────────────────
@@ -221,19 +236,22 @@ function ChartTooltip({ active, payload, label, narratives, narrativesMom, narra
 
 // ── Sparkline component ────────────────────────────────────────────────────
 
-function Spark({ values, color }: { values: number[]; color: string }) {
-  const pts = sparkPoints(values);
+function Spark({ values, color }: { values: (number | null)[]; color: string }) {
+  const segs = sparkSegments(values);
   const [lx, ly] = lastPoint(values);
   return (
     <svg viewBox="0 0 80 18" style={{ flex: 1, height: 18, margin: '0 10px' }}>
-      <polyline
-        points={pts}
-        fill="none"
-        stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {segs.map((pts, i) => (
+        <polyline
+          key={i}
+          points={pts}
+          fill="none"
+          stroke={color}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
       <circle cx={lx} cy={ly} r="2.5" fill={color} />
     </svg>
   );
@@ -539,7 +557,6 @@ export default function OverviewPage() {
     mergedDemandForGap[row.quarter] = row.demandYoY ?? row.demandForecastMom ?? null;
   }
   const gapFacts = buildGapFacts(mergedSupplyForGap, mergedDemandForGap, currentQuarter, data.forecastMeta ?? {}, data.tfPricingByQuarter ?? {}, data.equipmentByQuarter ?? {});
-  const latestTfPrice = data.latestTfPrice ?? null;
 
   // ── Sparkline series (per-quarter averages) ──────────────────────────────
   const qVendors = (q: string) => signals.filter(r => r.quarter === q && r.type === 'vendor');
@@ -552,7 +569,14 @@ export default function OverviewPage() {
   const sparkAsp = quarters.map(q => avg(qVendors(q), 'asp_change_pct'));
   const sparkHCapex = quarters.map(q => avg(qHypers(q), 'capex_pct'));
   const sparkHTone = quarters.map(q => avg(qHypers(q), 'mgmt_tone_score'));
-  const sparkTfPrice = quarters.map(q => data.tfPricingByQuarter?.[q] ?? 0);
+  // NAND price as a level index (each quarter's TrendForce QoQ % compounded, first
+  // quarter = 100), so the line climbs while prices rise and only turns down when
+  // they fall. A quarter with no TrendForce row is a gap, not 0%.
+  const tfQoq = quarters.map(q => data.tfPricingByQuarter?.[q] ?? null);
+  const sparkTfPrice = tfQoq.map((v, i) => v === null ? null
+    : tfQoq.slice(0, i + 1).reduce<number>((lvl, p) => p === null ? lvl : lvl * (1 + p / 100), 100));
+  // The label reads the same quarter as the sparkline's last dot.
+  const latestTfPrice = [...tfQoq].reverse().find(v => v !== null) ?? null;
 
   // ── Supply signal directions ─────────────────────────────────────────────
   function tfPriceDir(v: number | null): Dir {
@@ -571,7 +595,7 @@ export default function OverviewPage() {
   const avgHCapex = avg(hyperscalers, 'capex_pct');
   const avgHTone = avg(hyperscalers, 'mgmt_tone_score');
 
-  const supplySignals: Array<{ name: string; spark: number[]; dir: Dir; color: string; attribution?: string }> = [
+  const supplySignals: Array<{ name: string; spark: (number | null)[]; dir: Dir; color: string; attribution?: string }> = [
     { name: 'CapEx trending',   spark: sparkCapex,    dir: capexDir(avgCapex),       color: avgCapex > 25 ? '#c9a84c' : '#3a3528' },
     { name: 'Node transitions', spark: sparkBitGrowth, dir: nodeDir(hasNodeNote),    color: hasNodeNote ? '#c9a84c' : '#3a3528' },
     { name: 'Inventory days',   spark: sparkInv,       dir: invDir(avgInv),          color: avgInv > 80 ? '#c9a84c' : '#3a3528' },
