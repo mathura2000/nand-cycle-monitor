@@ -295,18 +295,42 @@ const forecastRule: SummaryRule = ({ latest: L, next: N, actThresholdGap }) => {
 // -- 5. NAND tool sales: early hint of supply the line can't see yet ---------
 // Commentary only (owner decision 2026-12-05): equipment spend is not in the
 // supply line because it tracked prices worse in the backtest. Speaks up only
-// when tool sales move enough to matter; quiet in between.
-export const EQUIP_WARN_YOY = 50;   // % YoY at or above which tool sales flag more supply coming
-export const EQUIP_EASE_YOY = -25;  // % YoY at or below which they flag supply easing
+// on a material move (owner, 2026-12-06), in either direction, and points at
+// the quarters when those tools turn into wafers. The lag can't be pinned from
+// the data, so it is a window: 2 to 4 quarters after the tool sales quarter.
+// +/-50% YoY fires in 2023 (down), Q1-Q3 2025 (up) and Q3 2026 (up) and stays
+// quiet on the noisier -30% reads of Q4 2025 / Q1 2026.
+export const EQUIP_MATERIAL_YOY = 50;  // |% YoY| at or above which tool sales are a material move
+export const EQUIP_LAG_MIN = 2;        // quarters from tool sale to new wafer output, earliest
+export const EQUIP_LAG_MAX = 4;        // ... latest
+
+export interface EquipmentSignal {
+  dir: 'up' | 'down';
+  amount: string;   // "doubled", "up 52%", "down 54%"
+  window: string;   // "Q1–Q3 2027" or "Q4 2026–Q2 2027"
+}
+
+export function equipmentSignal(quarter: string, yoyPct: number | null): EquipmentSignal | null {
+  if (yoyPct == null || Math.abs(yoyPct) < EQUIP_MATERIAL_YOY) return null;
+  const from = quarterAdd(quarter, EQUIP_LAG_MIN);
+  const to = quarterAdd(quarter, EQUIP_LAG_MAX);
+  const [fq, fy] = from.split(' ');
+  const [tq, ty] = to.split(' ');
+  const window = fy === ty ? `${fq}\u2013${tq} ${ty}` : `${from}\u2013${to}`;
+  const y = yoyPct;
+  const amount = y >= 90 && y < 110 ? 'doubled'
+    : y >= 190 && y < 210 ? 'tripled'
+    : y > 0 ? `up ${Math.round(y)}%` : `down ${Math.round(-y)}%`;
+  return { dir: y > 0 ? 'up' : 'down', amount, window };
+}
+
 const equipmentRule: SummaryRule = ({ equipment: e }) => {
   if (!e) return null;
-  const y = e.yoyPct;
-  if (y >= EQUIP_WARN_YOY) {
-    const amt = y >= 90 && y < 110 ? 'doubled' : y >= 190 && y < 210 ? 'tripled' : `up ${Math.round(y)}%`;
-    return `Supply warning: NAND tool sales ${amt} from a year ago.`;
-  }
-  if (y <= EQUIP_EASE_YOY) return `Supply easing: NAND tool sales down ${Math.round(-y)}% from a year ago.`;
-  return null;
+  const sig = equipmentSignal(e.quarter, e.yoyPct);
+  if (!sig) return null;
+  return sig.dir === 'up'
+    ? `Supply warning: NAND tool sales ${sig.amount}; watch for more supply ${sig.window}.`
+    : `Supply easing: NAND tool sales ${sig.amount}; less new supply ${sig.window}.`;
 };
 
 export const SUMMARY_RULES: SummaryRule[] = [latestRule, changeRule, priceRule, forecastRule, equipmentRule];
