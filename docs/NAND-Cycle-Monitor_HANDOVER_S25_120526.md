@@ -311,7 +311,7 @@ approximating it well.
 | `signals` | 85 | One row per ticker × quarter. The primary store. |
 | `transcripts` | 61 | Raw transcript text. **Nothing written since 2026-05-10.** |
 | `config` | ~67 | Ingest URLs plus tooltip narratives (`ticker='SIGNAL'`, `SIGNAL_MOM`, `SIGNAL_FORECAST`, `SIGNAL_FORECAST_MOM`). Notes stored as `<b>` HTML. |
-| `pricing` | 9 | TrendForce NAND contract price QoQ%, Q2 2024 → Q2 2026. Six of nine are forecasts. |
+| `pricing` | 11 | TrendForce NAND contract price QoQ%, Q2 2024 → Q4 2026 (start-of-quarter guide midpoints). Q3/Q4 2026 added 2026-12-06 (+12.5 / +17.5). Q1 2026 keeps the Feb upgrade (+57.5) rather than the Jan guide (+35.5), owner's call. Add the next quarter's row at each TrendForce quarterly release, or the supply-tile sparkline shows a gap. |
 | `methodology` | **43** | Permanent record of sourcing and design decisions. Institutional memory, not display data. 12 rows added in S23. |
 | `signal_snapshot` | 11 | **New S23.** Frozen computed series for before/after comparison. |
 
