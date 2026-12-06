@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { Inter } from 'next/font/google';
 import { quarterAdd, sortQuarters } from '@/lib/quarter';
-import { buildGapFacts, rulesGapSummary, type GapFacts, type GapPoint, type Zone } from '@/lib/gapSummary';
+import { buildGapFacts, rulesGapSummary, equipmentSignal, type GapFacts, type GapPoint, type Zone } from '@/lib/gapSummary';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
@@ -162,6 +162,16 @@ function ChartTooltip({ active, payload, label, narratives, narrativesMom, narra
     ? (forecastNarrative || forecast.basis)
     : (chartView === 'mom' ? narrativesMom : narratives)[label];
   const bullets = narrative ? extractBullets(narrative) : [];
+  // NAND tool sales: a bullet only on a material move (see equipmentSignal).
+  const eq = !forecast ? equipment[label] : undefined;
+  const eqSig = eq ? equipmentSignal(label, eq.yoyPct) : null;
+  if (eq && eqSig) {
+    const usd = eq.totalMusd >= 1000 ? `$${(eq.totalMusd / 1000).toFixed(1)}B` : `$${Math.round(eq.totalMusd)}M`;
+    const yoy = /^(up|down) /.test(eqSig.amount) ? ' YoY' : ' from a year ago';
+    bullets.push(eqSig.dir === 'up'
+      ? `**NAND tool sales ${eqSig.amount}**${yoy} (${usd}): watch for a supply increase in ${eqSig.window}.`
+      : `**NAND tool sales ${eqSig.amount}**${yoy} (${usd}): expect less new supply in ${eqSig.window}.`);
+  }
 
   return (
     <div style={{ background: '#0b0906', border: '0.5px solid #2a2518', borderRadius: 6, padding: '10px 12px', maxWidth: 290 }}>
@@ -179,16 +189,6 @@ function ChartTooltip({ active, payload, label, narratives, narrativesMom, narra
           ))}
         </div>
       )}
-      {!forecast && equipment[label] && (() => {
-        const e = equipment[label];
-        const usd = e.totalMusd >= 1000 ? `$${(e.totalMusd / 1000).toFixed(1)}B` : `$${Math.round(e.totalMusd)}M`;
-        const yoy = e.yoyPct == null ? '' : `, ${e.yoyPct >= 0 ? '+' : '\u2212'}${Math.round(Math.abs(e.yoyPct))}% YoY`;
-        return (
-          <div style={{ fontSize: 10, color: '#6a6050', marginBottom: 6 }}>
-            NAND tool sales {usd}{yoy}
-          </div>
-        );
-      })()}
       {!forecast && (
         <a
           href={`/signals?quarter=${label.replace(' ', '+')}&tab=supply`}

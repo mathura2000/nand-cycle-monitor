@@ -1152,6 +1152,14 @@ the chart tooltip shows "NAND tool sales $X, ±Y% YoY" on actual quarters. Q3 20
 combined spend since 2022, not a record; 2021 was higher. Lam alone is at a record. Refresh:
 add the three vendors' rows when flipping a quarter (Lam/AMAT 8-K + call, TEL quarterly deck).
 
+**S25c follow-up (owner, 2026-12-06):** the tooltip line became a proper bullet, and both the
+card and the tooltip now fire only on a material move, at |YoY| ≥ 50% in either direction
+(`EQUIP_MATERIAL_YOY`). They point at the wafer window 2–4 quarters out
+(`equipmentSignal()` in lib/gapSummary.ts). For example, Q3 2026 at +100% reads "watch for
+more supply Q1–Q3 2027". It fires historically in Q1–Q4 2023 (down), Q1–Q3 2025 (up) and
+Q3 2026 (up), and stays quiet on the −30% reads in Q4 2025 and Q1 2026. The lag is a window
+because the backtest could not pin it.
+
 ### Session 25b — 2026-12-05, data and signal QA (read only)
 
 Owner asked for a step back after the day's fixes: are the data and what the tool shows
